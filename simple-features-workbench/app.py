@@ -18,6 +18,9 @@ from py_lift.extractors import FE_AverageTokenLength, FE_TokenCount
 
 from data_preparation.features.run_synonyms import check_text as check_synonym_consistency
 from nli import run_nli_pipeline
+from corpus_utils import CACHE_DIR, PAIRED_CORPORA, get_cas_files, get_indexed_files
+# Eigener Name, weil app.py weiter unten ein eigenes get_corpus_dirs (für cache/normalized) hat
+from corpus_utils import get_corpus_dirs as get_paired_corpus_dirs
 
 # ---------------------------------------------------------------------------
 # Configuration
@@ -273,14 +276,6 @@ def get_corpus_dirs(base_dir: Path) -> list[Path]:
     return sorted([p for p in base_dir.iterdir() if p.is_dir()])
 
 
-def get_cas_files(corpus_dir: Path) -> list[Path]:
-    """Return all CAS/XMI files in a corpus directory."""
-    return sorted([
-        p for p in corpus_dir.iterdir()
-        if p.is_file() and p.suffix.lower() == ".xmi"
-    ])
-
-
 def compute_selected_features_from_cas(cas: Any) -> dict[str, str]:
     """Berechnet die gewünschten Features live auf der CAS.
 
@@ -413,16 +408,6 @@ def load_synonym_report(
         bert_similarity_threshold=bert_similarity_threshold,
     )
 
-CACHE_DIR = PROJECT_ROOT / "data_preparation" / "cache"
-
-# Anzeigename: (Ordner Original, Kennung Original, Ordner Vereinfacht, Kennung Vereinfacht)
-# Leere Kennung = Dateinamen sind in beiden Ordnern identisch.
-PAIRED_CORPORA: dict[str, tuple[str, str, str, str]] = {
-    "ASGC": ("data-asgc-orig", "AS", "data-asgc-easy", "LS"),
-    "DEplain": ("data-deplain-orig", "", "data-deplain-plain", ""),
-    "German4All": ("data-german4all-orig", "", "data-german4all-easy", ""),
-}
-
 
 def render_features_table(features: dict[str, str]) -> None:
     if not features:
@@ -440,32 +425,14 @@ def render_features_table(features: dict[str, str]) -> None:
 
 def render_compare_mode() -> None:
     corpus_name = st.selectbox("Datensatz", list(PAIRED_CORPORA), key="pair_corpus")
-    orig_dir_name, orig_tag, easy_dir_name, easy_tag = PAIRED_CORPORA[corpus_name]
-    orig_dir = CACHE_DIR / orig_dir_name
-    easy_dir = CACHE_DIR / easy_dir_name
+    orig_dir, easy_dir = get_paired_corpus_dirs(corpus_name)
 
     for d in (orig_dir, easy_dir):
         if not d.is_dir():
             st.error(f"Ordner nicht gefunden: `{d}`")
             return
 
-    def _index_by_base(files: list[Path], tag: str) -> dict[str, Path]:
-        """Schlüssel: Dateiname ohne '_<tag>'-Endung und ohne '__<TAG>__' in der Mitte."""
-        if not tag:
-            return {p.stem: p for p in files}
-
-        result: dict[str, Path] = {}
-        for p in files:
-            stem = p.stem
-            if not stem.lower().endswith(f"_{tag.lower()}"):
-                continue
-            stem = stem[: -(len(tag) + 1)]
-            stem = stem.replace(f"__{tag.upper()}__", "__X__", 1)
-            result[stem] = p
-        return result
-
-    orig_files = _index_by_base(get_cas_files(orig_dir), orig_tag)
-    easy_files = _index_by_base(get_cas_files(easy_dir), easy_tag)
+    orig_files, easy_files = get_indexed_files(corpus_name)
     common = sorted(orig_files.keys() & easy_files.keys())
 
     if not common:

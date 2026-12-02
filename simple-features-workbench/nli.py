@@ -44,6 +44,34 @@ def classify(premise: str, hypothesis: str) -> tuple[int, float]:
     best_index = int(probs.argmax())
     return OUTPUT_TO_CODE[best_index], float(probs[best_index])
 
+LABELS = ("entailment", "neutral", "contradiction")  # Reihenfolge = Code 0, 1, 2
+
+
+def classify_probs_batch(
+    pairs: list[tuple[str, str]],
+    batch_size: int = 32,
+) -> list[list[float]]:
+    """Wahrscheinlichkeiten aller drei Labels für viele (Prämisse, Hypothese)-Paare.
+
+    Gibt pro Paar [p_entailment, p_neutral, p_contradiction] zurück (Reihenfolge wie
+    LABELS, unabhängig von der internen Label-Reihenfolge des Modells).
+    Läuft auf dem Gerät, auf dem das Modell liegt (z. B. nach model.to("mps")).
+    """
+    code_to_output = {code: idx for idx, code in OUTPUT_TO_CODE.items()}
+    order = [code_to_output[code] for code in range(len(LABELS))]
+    results: list[list[float]] = []
+    for start in range(0, len(pairs), batch_size):
+        chunk = pairs[start:start + batch_size]
+        inputs = tokenizer(
+            [p for p, _ in chunk], [h for _, h in chunk],
+            truncation=True, padding=True, return_tensors="pt",
+        ).to(model.device)
+        with torch.no_grad():
+            probs = model(**inputs).logits.softmax(dim=-1).cpu()
+        results.extend([[float(row[i]) for i in order] for row in probs])
+    return results
+
+
 def find_entailments(split_text: list[str], split_simple_text: list[str]) -> list[tuple[int, list[tuple[int, float]]]]:
     """Prüft jeden Originalsatz gegen jeden vereinfachten Satz.
 

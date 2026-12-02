@@ -498,6 +498,8 @@ def main() -> None:
         DEplain_PLAIN,
         Leiko_PLAIN,
         Leiko_EASY,
+        TESTKORPUS_ORIG,
+        TESTKORPUS_EASY,
     )
 
     corpora = {
@@ -511,6 +513,8 @@ def main() -> None:
         "ASGC_EASY": ASGC_EASY,
         "G4A_EASY": G4A_EASY,
         "Leiko_EASY": Leiko_EASY,
+        "TESTKORPUS_ORIG": TESTKORPUS_ORIG,
+        "TESTKORPUS_EASY": TESTKORPUS_EASY,
     }
 
     normalizer = CasNormalizer(

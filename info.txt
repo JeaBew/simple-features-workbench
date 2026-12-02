@@ -1,0 +1,813 @@
+================================================================================
+  NLI-ABGLEICH MIT DEN SATZ-ANNOTATIONEN
+  Was wir gemacht haben, wie es funktioniert und was dabei herauskam
+================================================================================
+
+Stand: 01.12.2026
+Alle Zahlen beziehen sich auf den Testkorpus (20 Texte) und die Annotationen
+von JB.
+
+
+INHALT
+------
+  1. Worum geht es?
+  2. Der Testkorpus
+  3. Das NLI-Modell in einfachen Worten
+  4. Der Schwellenwert
+  5. Die Kennzahlen: Precision, Recall, F1
+  6. Die vier Schritte im Überblick
+  7. Ergebnisse
+  8. Das Kontext-Experiment
+  9. Experiment: Nur Standard-Verbindungen
+ 10. Modellvergleich: sechs NLI-Modelle
+ 11. Fehleranalyse: welche Paare werden falsch bewertet?
+ 12. Fazit und Einschränkungen
+ 13. Befehle und Dateien zum Nachschlagen
+
+
+--------------------------------------------------------------------------------
+1. WORUM GEHT ES?
+--------------------------------------------------------------------------------
+
+Im Annotationstool verbinden Menschen die Sätze eines Originaltextes mit den
+passenden Sätzen der Fassung in Leichter Sprache (LS).
+
+Die Frage war: Kann ein NLI-Modell diese Verbindungen automatisch finden?
+Und wie gut stimmt es mit den menschlichen Annotationen überein?
+
+Dafür haben wir:
+  - das NLI-Modell aus app.py auf alle Satzpaare des Testkorpus angewendet,
+  - die Ergebnisse mit den Annotationen verglichen,
+  - das Ganze im Annotationstool sichtbar gemacht,
+  - eine Variante mit Kontext ausprobiert.
+
+
+--------------------------------------------------------------------------------
+2. DER TESTKORPUS
+--------------------------------------------------------------------------------
+
+  - 20 ausgedachte Lokalnachrichten aus der erfundenen Stadt "Weidenstedt"
+    (Stadtbibliothek, Buslinie, Hitze, Kita-Plätze, Stadtfest, ...).
+  - Jeder Text hat 8 bis 9 Sätze im Original und 10 bis 12 Sätze in
+    Leichter Sprache.
+  - Die LS-Fassungen enthalten bewusst typische Veränderungen:
+      * lange Sätze werden geteilt,
+      * neue Erklärsätze ("Ein Container ist ein kleines Haus aus Metall."),
+      * Sätze fallen weg (z. B. Kosten, Zahlen),
+      * die Reihenfolge ändert sich.
+
+  Rohtexte:   data_preparation/data/testkorpus/orig/  und  .../easy/
+  Aufbereiten: poetry run python data_preparation/preparation/build_testkorpus.py
+
+
+--------------------------------------------------------------------------------
+3. DAS NLI-MODELL IN EINFACHEN WORTEN
+--------------------------------------------------------------------------------
+
+NLI = Natural Language Inference ("Schlussfolgern aus Text").
+
+Das Modell bekommt zwei Sätze:
+  - die PRÄMISSE (was als wahr gilt)      -> bei uns: der Originalsatz
+  - die HYPOTHESE (was geprüft wird)      -> bei uns: der LS-Satz
+
+Es beantwortet die Frage: "Folgt die Hypothese aus der Prämisse?"
+Dafür gibt es drei Wahrscheinlichkeiten aus, die zusammen 1 ergeben:
+
+  Entailment     = ja, folgt daraus
+  Neutral        = weder noch
+  Contradiction  = Widerspruch
+
+Beispiel:
+  Prämisse:  "In Weidenstedt fehlen derzeit rund 120 Betreuungsplätze für
+              Kinder unter drei Jahren."
+  Hypothese: "Es fehlen ungefähr 120 Plätze für Kinder unter 3 Jahren."
+  -> P(Entailment) = 0,997
+
+Verwendetes Modell: MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7
+(dasselbe wie in app.py; gilt für Abschnitte 7 bis 9, andere Modelle
+vergleicht Abschnitt 10)
+
+Wichtig: Das Modell prüft JEDEN Originalsatz gegen JEDEN LS-Satz.
+Bei 9 Original- und 11 LS-Sätzen sind das 99 Paare pro Text.
+
+
+--------------------------------------------------------------------------------
+4. DER SCHWELLENWERT
+--------------------------------------------------------------------------------
+
+Das Modell sagt nicht einfach "passt" oder "passt nicht", sondern gibt eine
+Zahl zwischen 0 und 1 aus. Der Schwellenwert ist die Grenze, ab der wir
+sagen: "Das Modell verbindet diese beiden Sätze."
+
+  P(Entailment) >= Schwellenwert   ->  Verbindung
+  P(Entailment) <  Schwellenwert   ->  keine Verbindung
+
+Beispiel aus dem Kita-Text, Originalsatz O0:
+
+  P(Ent.)  LS-Satz                                          Annotation
+  -------  -----------------------------------------------  ----------
+  0,997    "Es fehlen ungefähr 120 Plätze für Kinder ..."    verbunden
+  0,678    "In Weidenstedt gibt es zu wenig Plätze ..."      verbunden
+  0,212    "Suchen Sie einen Kita·platz für Ihr Kind?"       nicht verb.
+  0,021    "Dort wohnen viele junge Familien."               nicht verb.
+
+  Schwellenwert 0,9  -> nur die erste Verbindung      (eine richtige fehlt)
+  Schwellenwert 0,5  -> die ersten beiden             (perfekt)
+  Schwellenwert 0,2  -> die ersten drei               (eine falsche dazu)
+
+Der Zielkonflikt:
+
+  HOHER Schwellenwert   = vorsichtig. Was gefunden wird, stimmt meistens,
+                          aber vieles wird übersehen.
+  NIEDRIGER Schwellenwert = großzügig. Fast alles wird gefunden,
+                          aber auch viel Falsches.
+
+Manche Fehler kann kein Schwellenwert beheben. Beispiel:
+  Original: "Als Übergangslösung sollen Container auf dem Gelände der
+             Nordschule aufgestellt werden."
+  LS:       "Bis dahin sollen Kinder in Containern betreut werden."
+  -> P(Entailment) = 0,045, obwohl die Annotation die Sätze verbindet.
+  Grund: Der LS-Satz sagt etwas, das im Original nicht wörtlich steht
+  ("betreut"). Streng logisch folgt er also nicht daraus.
+
+Hinweis: In app.py gilt bisher einfach das Label mit der höchsten
+Wahrscheinlichkeit. Das entspricht ungefähr einem Schwellenwert zwischen
+0,34 und 0,5, ohne dass man ihn bewusst wählt.
+
+
+--------------------------------------------------------------------------------
+5. DIE KENNZAHLEN: PRECISION, RECALL, F1
+--------------------------------------------------------------------------------
+
+Die Annotation gilt als "richtige Lösung". Jede Verbindung fällt in eine von
+drei Gruppen:
+
+  Beide           (TP)  Annotation und Modell verbinden die Sätze
+  Nur Modell      (FP)  das Modell verbindet sie, die Annotation nicht
+                        -> falscher Treffer
+  Nur Annotation  (FN)  die Annotation verbindet sie, das Modell nicht
+                        -> übersehen
+
+Daraus ergeben sich:
+
+  PRECISION = Beide / (Beide + Nur Modell)
+              "Wie viele Verbindungen des Modells stimmen?"
+
+  RECALL    = Beide / (Beide + Nur Annotation)
+              "Wie viele Verbindungen der Annotation findet das Modell?"
+
+  F1        = Mittelwert aus Precision und Recall (harmonisches Mittel)
+              Ein einzelner Wert, um Varianten zu vergleichen.
+              Er ist nur hoch, wenn BEIDE Werte hoch sind.
+
+Alle Werte liegen zwischen 0 (schlecht) und 1 (perfekt).
+
+
+--------------------------------------------------------------------------------
+6. DIE VIER SCHRITTE IM ÜBERBLICK
+--------------------------------------------------------------------------------
+
+SCHRITT 1: NLI-Werte berechnen und speichern
+  - Skript: data_preparation/features/run_nli_alignment.py
+  - Verwendet genau die Sätze aus den CAS-Dateien, die auch das
+    Annotationstool verwendet. So passen die Satznummern zusammen.
+  - Speichert für jedes Paar alle drei Wahrscheinlichkeiten. Dadurch kann
+    der Schwellenwert später frei verschoben werden, ohne das Modell neu
+    laufen zu lassen.
+  - Berechnet zwei Richtungen:
+      Original -> LS   (Prämisse Original, Hypothese LS; wie in app.py)
+      LS -> Original   (umgekehrt)
+  - Laufzeit: etwa 75 Sekunden für den ganzen Testkorpus.
+
+SCHRITT 2: Abgleich mit den Annotationen
+  - Modul: simple-features-workbench/nli_eval.py
+  - Berechnet Precision, Recall, F1 je Dokument und für den ganzen Korpus,
+    außerdem getrennt nach Art der Verbindung (Standard / Erläuterung).
+  - Prüft die Sätze ohne Gegenstück.
+  - Rechnet die Kennzahlen für jeden Schwellenwert von 0 bis 1 durch.
+  - Erstellt Fehlerlisten (übersehen / falsch gefunden) mit den Satztexten.
+
+SCHRITT 3: Anzeige im Annotationstool
+  - Modus "Auswertung" -> Tab "NLI-Abgleich"
+  - Einstellungen oben: Modell (siehe Abschnitt 10), Richtung, Kontext
+    (an/aus), Ohne Erläuterungen (an/aus, siehe Abschnitt 9), Schwellenwert
+  - Unter-Tabs: Dokument, Ganzes Korpus, Modellvergleich (Abschnitt 10),
+    Fehleranalyse (Abschnitt 11)
+  - Dokumentansicht: Grafik mit drei Linienarten
+      grün, durchgezogen    = Annotation und Modell
+      orange, gestrichelt   = nur Annotation (Modell übersehen)
+      lila, gepunktet       = nur Modell
+    Maus über einen Satz = seine Verbindungen hervorheben.
+    Maus über eine Linie = Wert des Modells.
+  - Korpusansicht: Kennzahlen, Kurve über den Schwellenwert, bester
+    Schwellenwert mit Knopf "Übernehmen", Tabelle der Dokumente,
+    alle Abweichungen.
+  - Schutz: Bei nicht fertigen Annotationen wird der Abgleich erst nach
+    "Trotzdem anzeigen" gezeigt, damit die Vorschläge des Modells niemanden
+    beim Annotieren beeinflussen.
+
+SCHRITT 4: Kontext-Variante (siehe Abschnitt 8)
+
+
+--------------------------------------------------------------------------------
+7. ERGEBNISSE
+--------------------------------------------------------------------------------
+
+7.1 Erster Eindruck: Trennt das Modell überhaupt?
+
+  Durchschnittliches P(Entailment):
+
+                         verbundene Paare     nicht verbundene Paare
+                         (223 Paare)          (1588 Paare)
+  Original -> LS         0,72                 0,05
+  LS -> Original         0,05                 0,01
+
+  -> In der Richtung Original -> LS trennt das Modell klar.
+  -> Die Rückrichtung bringt fast nichts: Ein kurzer LS-Satz enthält nie
+     alles, was im langen Originalsatz steht.
+
+7.2 Hauptergebnis (Original -> LS, Schwellenwert 0,5, ohne Kontext)
+
+  Beide (richtig gefunden)       164
+  Nur Modell (falsch gefunden)    51
+  Nur Annotation (übersehen)      59
+
+  Precision 0,76    Recall 0,74    F1 0,75
+
+  Recall nach Art der Verbindung:
+    Standard       158 von 207  = 0,76
+    Erläuterung      6 von  16  = 0,38
+
+7.3 Einfluss des Schwellenwerts
+
+  Schwellenwert   Precision   Recall   F1
+  0,1             0,56        0,85     0,68
+  0,2             0,64        0,82     0,72
+  0,3             0,70        0,79     0,74
+  0,4             0,73        0,78     0,75
+  0,5             0,76        0,74     0,75
+  0,6             0,79        0,71     0,75
+  0,7             0,82        0,68     0,74
+  0,8             0,86        0,62     0,72
+  0,9             0,87        0,56     0,68
+
+  Bester F1: 0,755 bei Schwellenwert 0,39
+
+  -> Zwischen 0,3 und 0,7 ändert sich F1 kaum. Precision und Recall tauschen
+     sich nur gegeneinander aus. Am Schwellenwert lässt sich also wenig
+     gewinnen.
+
+7.4 Vergleich der Richtungen (Schwellenwert 0,5)
+
+  Richtung                   Precision   Recall   F1
+  Original -> LS             0,76        0,74     0,75
+  LS -> Original             0,62        0,04     0,07
+  beide (höherer Wert)       0,75        0,74     0,75
+
+  -> Original -> LS ist die sinnvolle Richtung. Die Rückrichtung
+     hinzuzunehmen bringt nichts.
+
+7.5 Unterschiede zwischen den Dokumenten
+
+  F1 reicht von 0,37 (07_hochwasser) bis 0,95 (10_fahrradstrasse,
+  17_stadtfest). Beim Hochwasser-Text formuliert die LS-Fassung viel frei um
+  ("Deich erhöht" -> "Damm höher gemacht").
+
+7.6 Sätze ohne Gegenstück
+
+  Originalsätze, die in der Annotation als "kein Gegenstück" markiert sind:
+    - bei 22 findet auch das Modell nichts (übereinstimmend),
+    - bei 9 erfindet das Modell trotzdem eine Verbindung.
+  Bei 17 verbundenen Originalsätzen findet das Modell gar nichts.
+
+7.7 Typische Fehlerarten
+
+  a) ERLÄUTERUNGEN werden kaum erkannt (Recall 0,38).
+     "Hoch·wasser bedeutet, dass ein Fluss sehr viel Wasser hat."
+     -> Das ist neue Information, die nicht aus dem Original folgt.
+
+  b) FEHLENDER KONTEXT
+     "Sie dauern bis zum Herbst."  -> P(Entailment) nur 0,03
+     Das Modell sieht jedes Satzpaar einzeln und weiß nicht, wer "Sie" ist.
+
+  c) FREIE UMFORMULIERUNG
+     "Deich erhöht" -> "Damm höher gemacht": Die Werte liegen knapp unter
+     dem Schwellenwert.
+
+  d) ZUSÄTZLICHE INFORMATION im LS-Satz
+     "Container aufgestellt" -> "Kinder in Containern betreut"
+
+
+--------------------------------------------------------------------------------
+8. DAS KONTEXT-EXPERIMENT
+--------------------------------------------------------------------------------
+
+8.1 Idee
+
+  Gegen Fehlerart b) (fehlender Kontext) bekommt das Modell zusätzlich den
+  vorherigen LS-Satz mit, und zwar vorne in der PRÄMISSE:
+
+    Prämisse:  "Die Bau·arbeiten beginnen nächste Woche.          <- Vorsatz
+                Die Arbeiten dauern voraussichtlich bis zum Herbst." <- Original
+    Hypothese: "Sie dauern bis zum Herbst."
+
+  Warum nicht in die Hypothese? Dann müsste das Modell BEIDE Sätze aus dem
+  Original ableiten. Das wird fast immer schlechter.
+
+8.2 Das Problem: Der Vorsatz "verrät" zu viel
+
+  Der Vorsatz bringt nicht nur Kontext mit, sondern auch eigene Information:
+
+    Vorsatz:   "Die Tafel braucht Hilfe."
+    Hypothese: "Sie sucht Menschen, die mithelfen."
+
+  Hier folgt die Hypothese schon aus dem Vorsatz allein. Dann verbindet das
+  Modell sie mit JEDEM beliebigen Originalsatz.
+
+  Lösung (Absicherung): Das Modell prüft zusätzlich "Vorsatz allein ->
+  Hypothese". Liegt dieser Wert bei 0,3 oder höher, wird der Kontext für
+  diesen Satz nicht verwendet.
+
+8.3 Getestete Varianten (Original -> LS)
+
+  Variante                                     F1 bei 0,5   bester F1
+  -------------------------------------------  ----------   ---------
+  ohne Kontext                                 0,749        0,755
+  nur mit Kontext                              0,68         0,697
+  höherer Wert aus ohne/mit Kontext            0,70         0,709
+  ... + Absicherung (Vorsatz allein < 0,5)     0,74         0,749
+  ... + Absicherung (Vorsatz allein < 0,3)     0,75         0,764   <- eingebaut
+  Kontext nur bei Verweiswort am Satzanfang
+    ("Sie", "Dort", "Das", "Dann", ...)
+    + Absicherung < 0,3                        0,753        0,758
+  Verweiswort irgendwo im Satz
+    + Absicherung < 0,3                        0,755        0,761
+
+8.4 Ergebnis der eingebauten Variante (Schwellenwert 0,5)
+
+                              ohne Kontext    mit Kontext
+  Beide (richtig)             164             184
+  Nur Modell (falsch)          51              81
+  Nur Annotation (übersehen)   59              39
+  Precision                   0,76            0,69
+  Recall                      0,74            0,83
+  F1                          0,75            0,75
+  Recall Standard             0,76            0,86
+  Recall Erläuterung          0,38            0,44
+
+  -> Mit Kontext findet das Modell 20 richtige Verbindungen MEHR, aber auch
+     30 falsche mehr. F1 bleibt gleich.
+
+  Beispiele, die durch den Kontext gefunden werden:
+    "Dort haben sie Sport·unterricht."                      0,34 -> 0,55
+    "Besonders viele Plätze fehlen im Norden der Stadt."    0,50 -> 0,99
+
+8.5 Wann lohnt sich der Kontext?
+
+  Wenn Recall wichtiger ist als Precision. Ein Beispiel wäre, wenn das Modell
+  Vorschläge macht, die ein Mensch danach prüft: Lieber etwas zu viel
+  vorschlagen als etwas übersehen.
+
+  Im Tool ist der Kontext daher ein Schalter, standardmäßig AUS.
+  Er wirkt nur in der Richtung Original -> LS.
+
+
+--------------------------------------------------------------------------------
+9. EXPERIMENT: NUR STANDARD-VERBINDUNGEN (OHNE ERLÄUTERUNGEN)
+--------------------------------------------------------------------------------
+
+9.1 Frage
+  Erläuterungen sind LS-Sätze, die einen schwierigen Begriff erklären, z. B.
+  "Eine Rampe ist eine schräge Fläche." Diese Erklärung steht nicht im
+  Originalsatz, also kann das Modell sie eigentlich nicht als Folgerung
+  erkennen. Wird das Ergebnis besser, wenn wir nur die Standard-
+  Verbindungen bewerten?
+
+  Im Testkorpus gibt es 16 Erläuterungs-Verbindungen. Jede gehört zu einem
+  anderen LS-Satz, es gibt also 16 Erläuterungssätze.
+
+9.2 Drei Arten, die Erläuterungen "wegzulassen"
+  A  Erläuterungs-Verbindungen ignorieren
+     Nur genau diese 16 Satzpaare fallen aus der Bewertung.
+  B  Erläuterungssätze ganz herausnehmen
+     Alle Paare mit einem Erläuterungssatz fallen heraus, egal mit welchem
+     Originalsatz.
+  C  Erläuterung zählt als "keine Verbindung"
+     Findet das Modell eine Erläuterung, zählt das als Fehler (FP).
+     Das ist die strengste Variante und eigentlich nicht fair.
+
+9.3 Ergebnis (Original -> LS, Schwellenwert 0,5)
+
+  Ohne Kontext:
+                        TP   FP   FN   Precision  Recall  F1     bester F1
+    Basis (alle)       164   51   59   0,76       0,74    0,75   0,76 bei 0,39
+    A  Kanten raus     158   51   49   0,76       0,76    0,76   0,77 bei 0,39
+    B  Sätze raus      158   37   49   0,81       0,76    0,79   0,79 bei 0,39
+    C  als "keine"     158   57   49   0,74       0,76    0,75   0,76 bei 0,39
+
+  Mit Kontext:
+                        TP   FP   FN   Precision  Recall  F1     bester F1
+    Basis (alle)       184   81   39   0,69       0,83    0,75   0,76 bei 0,55
+    A  Kanten raus     177   81   30   0,69       0,86    0,76   0,77 bei 0,76
+    B  Sätze raus      177   64   30   0,73       0,86    0,79   0,80 bei 0,55
+    C  als "keine"     177   88   30   0,67       0,86    0,75   0,76 bei 0,76
+
+  Variante B bei anderen Schwellenwerten (ohne Kontext):
+    Schwellenwert   Precision   Recall   F1
+    0,3             0,74        0,82     0,78
+    0,4             0,77        0,81     0,79
+    0,6             0,84        0,73     0,78
+    0,7             0,87        0,70     0,78
+
+9.4 Was heißt das?
+  - Es wird besser, aber nur ein wenig: F1 steigt von 0,75 auf 0,79
+    (Variante B).
+  - Variante A bringt fast nichts (+0,01). Es gibt nur 16 Erläuterungen,
+    und 6 davon findet das Modell sowieso.
+  - Der größere Gewinn kommt aus Variante B, und zwar über die Precision.
+    Erläuterungssätze sind oft Allgemeinwissen, z. B.
+    "Eine Impfung schützt vor einer Krankheit." Das Modell hält solche
+    Sätze für eine Folgerung aus vielen Originalsätzen. Allein in
+    08_grippeimpfung hängt es diesen Satz an 5 Originalsätze. Insgesamt
+    entstehen so 14 der 51 Fehlalarme (FP).
+    Diese Fehlalarme sind eher eine Unschärfe der Aufgabe als ein echter
+    Fehler des Modells.
+  - Die meisten Fehler bleiben auch ohne Erläuterungen: noch 49 übersehene
+    Standard-Verbindungen und 37 Fehlalarme. Das Hauptproblem sind also
+    fehlender Kontext, freie Umformulierungen und Zusatzinformationen
+    (siehe 7.7 b-d), nicht die Erläuterungen.
+  - Welche Erläuterungen das Modell trotzdem findet: Definitionen, deren
+    Inhalt sich aus dem Originalsatz ableiten lässt oder Allgemeinwissen
+    ist, z. B. "Senioren sind ältere Menschen." (1,00) oder "Eine Liga ist
+    eine Gruppe von Mannschaften." (0,99). Echte Zusatzinformation wie
+    "Ein Container ist ein kleines Haus aus Metall." (0,00) findet es nicht.
+
+  Fazit: Erläuterungen sind schwer für das Modell, aber nicht der
+  Hauptgrund für die Fehler. Ohne sie liegt F1 bei etwa 0,79 statt 0,75.
+
+9.5 Schalter "Ohne Erläuterungen" im Tool
+  Variante B ist fest eingebaut und lässt sich an- und ausschalten
+  (Standard: aus).
+  - Annotationstool: Auswertung -> NLI-Abgleich -> Schalter
+    "Ohne Erläuterungen" (neben "Kontext"). Er wirkt auf die Dokument- und
+    die Korpusansicht, auf die Kurve und auf den besten Schwellenwert.
+    In der Grafik sind die ausgeblendeten Sätze grau und tragen den Hinweis
+    "Erläuterung, nicht bewertet".
+  - Kommandozeile: nli_eval.py ... --without-explanations
+  - Kombinierbar mit "Kontext" und mit jeder Richtung.
+  - Als Erläuterungssatz zählt jeder LS-Satz, der in der Annotation
+    mindestens eine Verbindung vom Typ "Erläuterung" hat. Welche Sätze
+    ausgeblendet werden, hängt also von der Annotation ab.
+  - Nebeneffekt bei "Sätze ohne Gegenstück" (Original): 5 Originalsätze
+    sind als "kein Gegenstück" markiert, das Modell hatte sie aber mit
+    einem Erläuterungssatz verbunden. Ohne Erläuterungen stimmen Modell
+    und Annotation hier überein. Die Tabelle ändert sich von
+    22 / 17 / 9 (beide / nur Modell / nur Annotation) auf 27 / 17 / 4.
+
+
+--------------------------------------------------------------------------------
+10. MODELLVERGLEICH: SECHS NLI-MODELLE
+--------------------------------------------------------------------------------
+
+10.1 Frage
+  Bisher haben wir nur ein Modell benutzt (mDeBERTa 2mil7, das Modell aus
+  app.py). Gibt es auf Hugging Face Modelle, die unsere Verbindungen
+  besser finden?
+
+10.2 Die Modelle
+  Schlüssel               Hugging-Face-Name                        Art
+  mdeberta-2mil7          MoritzLaurer/mDeBERTa-v3-base-xnli-      mehrsprachig, base
+                          multilingual-nli-2mil7  (bisher)
+  mdeberta-mnli-xnli      MoritzLaurer/mDeBERTa-v3-base-mnli-xnli  mehrsprachig, base
+  xlmr-large-xnli         joeddav/xlm-roberta-large-xnli           mehrsprachig, large
+  bge-m3-zeroshot         MoritzLaurer/bge-m3-zeroshot-v2.0        mehrsprachig, large,
+                                                                   nur 2 Klassen
+  gbert-german-zeroshot   kaixkhazaki/german-zeroshot              nur Deutsch, large
+  gbert-sahajtomar        Sahajtomar/German_Zeroshot               nur Deutsch, large
+
+  "base" hat etwa 280 Mio. Parameter, "large" 335 bis 570 Mio.
+  Die beiden GBERT-Modelle sind deutsche BERT-Modelle (GBERT von deepset),
+  die auf dem deutschen Teil von XNLI nachtrainiert wurden.
+  bge-m3 kennt nur "Entailment" und "kein Entailment". Für uns reicht das,
+  weil wir nur P(Entailment) verwenden.
+  Rechenzeit: 1 bis 2 Minuten pro Modell für den ganzen Testkorpus.
+
+10.3 Eine neue Kennzahl: AP (Average Precision)
+  Die Modelle sind unterschiedlich "selbstsicher". XLM-R gibt fast nur Werte
+  nahe 0 oder nahe 1, sein bester Schwellenwert liegt bei 0,99. Ein fester
+  Schwellenwert von 0,5 ist deshalb nicht für jedes Modell fair.
+  AP misst, wie gut ein Modell die annotierten Paare vom Rest trennt, ganz
+  ohne Schwellenwert:
+    Man sortiert alle Paare nach dem Wert des Modells, von hoch nach
+    niedrig. Stehen alle annotierten Paare ganz oben, ist AP = 1.
+    Je mehr falsche Paare dazwischen stehen, desto kleiner wird AP.
+  Faustregel: AP vergleicht die Modelle, F1 bei 0,5 zeigt, wie gut es mit
+  dem Standard-Schwellenwert klappt, und "bester F1" zeigt, was mit dem
+  passenden Schwellenwert möglich wäre.
+
+10.4 Ergebnis (Original -> LS, Schwellenwert 0,5, alle 20 Texte)
+
+  Modell                     P     R     F1    bester F1     AP    Ø Gold  Ø Rest
+  mDeBERTa 2mil7 (bisher)  0,76  0,74  0,75   0,75 bei 0,39  0,79   0,72    0,05
+  mDeBERTa MNLI-XNLI       0,68  0,85  0,76   0,78 bei 0,98  0,80   0,84    0,06
+  XLM-R large XNLI         0,67  0,84  0,75   0,82 bei 0,99  0,87   0,85    0,07
+  bge-m3 zeroshot          0,89  0,78  0,83   0,83 bei 0,43  0,88   0,73    0,03
+  GBERT (kaixkhazaki)      0,88  0,79  0,83   0,83 bei 0,42  0,87   0,75    0,04
+  GBERT (Sahajtomar)       0,87  0,79  0,83   0,83 bei 0,56  0,87   0,76    0,03
+
+  (Ø Gold = mittlerer Wert der annotierten Paare, Ø Rest = aller anderen.)
+
+  Mit den anderen Schaltern (F1 bei 0,5 / AP):
+                           Kontext      ohne Erläut.   beides
+  mDeBERTa 2mil7 (bisher)  0,75 / 0,79  0,79 / 0,84    0,79 / 0,83
+  mDeBERTa MNLI-XNLI       0,74 / 0,80  0,79 / 0,85    0,78 / 0,85
+  XLM-R large XNLI         0,73 / 0,88  0,79 / 0,90    0,78 / 0,92
+  bge-m3 zeroshot          0,81 / 0,88  0,87 / 0,92    0,86 / 0,93
+  GBERT (kaixkhazaki)      0,82 / 0,88  0,86 / 0,91    0,86 / 0,92
+  GBERT (Sahajtomar)       0,83 / 0,88  0,87 / 0,91    0,87 / 0,92
+
+  Richtung LS -> Original bleibt bei allen Modellen unbrauchbar
+  (Recall 0,04 bis 0,08). Die Richtung "beide" bringt bei keinem Modell
+  etwas gegenüber Original -> LS.
+
+10.5 Was heißt das?
+  - Das bisherige Modell ist das schwächste. Drei Modelle sind klar
+    besser: bge-m3 und die beiden GBERT-Modelle. F1 steigt von 0,75 auf
+    0,83 (ohne Erläuterungen von 0,79 auf 0,87).
+  - Der Gewinn kommt vor allem über die Precision (0,76 -> 0,88): viel
+    weniger Fehlalarme. GBERT (kaixkhazaki) vermeidet 38 der 51
+    Fehlalarme des bisherigen Modells und macht dafür 12 neue.
+    Auch der Recall steigt etwas (0,74 -> 0,79).
+  - Die drei guten Modelle liegen fast gleichauf. Zwischen "nur Deutsch"
+    (GBERT) und "mehrsprachig, large" (bge-m3) gibt es hier keinen
+    erkennbaren Unterschied. Auf 20 Texten sind 0,01 Unterschied Zufall.
+  - XLM-R large trennt fast so gut (AP 0,87), ist aber zu "selbstsicher".
+    Bei 0,5 findet es viel, aber mit vielen Fehlalarmen. Erst bei einem
+    Schwellenwert von 0,99 erreicht es F1 0,82.
+  - Bei den guten Modellen liegt der beste Schwellenwert zwischen 0,4 und
+    0,6. Der Standardwert 0,5 passt also.
+  - Der Kontext hilft auch bei den neuen Modellen nicht (F1 gleich oder
+    etwas schlechter). Die Gründe stehen in Abschnitt 8.
+  - Die Texte mit den meisten Fehlern sind jetzt andere:
+    04_fussball und 06_turnhalle statt 07_hochwasser. Der schlechteste
+    Text liegt bei GBERT/bge-m3 bei F1 0,53 bis 0,67 (bisher 0,37), der
+    Median bei 0,83 bis 0,86 (bisher 0,74).
+  - Erläuterungen findet kein Modell gut. Die GBERT-Modelle finden sogar
+    noch weniger (1 bis 3 von 16, bisher 6). Sie sind "strenger": Eine
+    Begriffserklärung folgt eben nicht aus dem Originalsatz.
+
+  Beispiele, die GBERT (kaixkhazaki) findet, das bisherige Modell nicht
+  (Wert bisher -> Wert GBERT):
+    "Die Linie 14 fährt an Werktagen alle 20 Minuten ..."
+      -> "Von Montag bis Freitag kommt alle 20 Minuten ein Bus."  0,02 -> 0,97
+    "Außerdem wird der Lesesaal im ersten Stock renoviert ..."
+      -> "Der Lese·saal wird schöner gemacht."                     0,12 -> 0,92
+  Fehlalarm des bisherigen Modells, den GBERT vermeidet:
+    "Außerdem wird der Lesesaal ... renoviert ..."
+      -> "Die Stadt·bibliothek in Weidenstedt hat bald länger auf." 0,92 -> 0,02
+
+  Zusatzversuch (nicht eingebaut): Mittelwert der drei guten Modelle
+  ergibt F1 0,84, Precision 0,91, AP 0,90. Das ist kaum besser als ein
+  einzelnes Modell und kostet die dreifache Rechenzeit.
+
+  Fazit: Ein Wechsel lohnt sich. bge-m3 oder eines der GBERT-Modelle
+  bringen etwa +0,08 F1, vor allem durch weniger Fehlalarme. Welches der
+  drei, lässt sich auf dem kleinen Testkorpus nicht entscheiden. Das
+  sollte man auf echten Daten nochmal prüfen.
+  Hinweis: app.py verwendet weiterhin das bisherige Modell (nli.py).
+
+10.6 Im Tool
+  - Auswertung -> NLI-Abgleich -> Auswahl "Modell" ganz oben. Angeboten
+    werden nur Modelle, für die Ergebnisse berechnet sind. Dokument- und
+    Korpusansicht zeigen dann die Werte dieses Modells.
+  - Neuer Unter-Tab "Modellvergleich": Tabelle wie in 10.4 und eine
+    Grafik "F1 je Schwellenwert" mit einer Linie pro Modell. Alle Schalter
+    (Richtung, Kontext, ohne Erläuterungen, Schwellenwert) wirken auch
+    hier.
+  - Verglichen werden nur Dokumente, für die alle Modelle ein Ergebnis
+    haben. So sind die Zahlen vergleichbar.
+  - Ein weiteres Modell kommt in die Liste in
+    simple-features-workbench/nli_models.py und wird dann mit
+    run_nli_alignment.py --model <Schlüssel> berechnet.
+
+
+--------------------------------------------------------------------------------
+11. FEHLERANALYSE: WELCHE PAARE WERDEN FALSCH BEWERTET?
+--------------------------------------------------------------------------------
+
+11.1 Wozu?
+  Die Kennzahlen sagen, WIE VIELE Fehler ein Modell macht, aber nicht
+  WELCHE und WARUM. Die Fehleranalyse zeigt alle Satzpaare, bei denen
+  mindestens ein Modell falsch liegt, für alle Modelle nebeneinander.
+  So sieht man:
+    - Fehler, die ALLE Modelle machen: Die Paare sind entweder wirklich
+      schwer, oder die Annotation ist an der Stelle fraglich.
+    - Fehler, die nur EIN Modell macht: Sie sagen etwas über dieses Modell.
+
+  Zwei Fehlerarten:
+    übersehen             in der Annotation verbunden, Modell sagt nein (FN)
+    fälschlich verbunden  nicht annotiert, Modell sagt ja (FP)
+
+11.2 Wo im Tool?
+  Auswertung -> NLI-Abgleich -> Unter-Tab "Fehleranalyse".
+  Richtung, Kontext, "Ohne Erläuterungen" und Schwellenwert von oben
+  gelten auch hier.
+
+  Oben stehen zwei Bedienelemente:
+  - "Ansicht": Überblick / Fehler je Modell / Alle Fehlerpaare
+    (siehe a bis c).
+  - "Schwellenwert je Modell":
+       einheitlich      der Schieberegler gilt für alle Modelle
+       jeweils bester   jedes Modell bekommt seinen besten Schwellenwert
+                        (höchster F1 auf genau diesen Texten)
+     "Jeweils bester" ist fairer für Modelle wie XLM-R, die fast nur 0 oder
+     1 ausgeben. Er ist aber an diese Texte angepasst (siehe 4).
+
+  a) Ansicht "Überblick"
+     - Tabelle "Fehler je Modell": verwendeter Schwellenwert, übersehen,
+       fälschlich verbunden, Fehler gesamt, "nur bei diesem Modell".
+       Darunter steht, wie viele Paare ALLE Modelle falsch bewerten.
+     - Tabelle "Eigene Einordnung": wie viele Fehlerpaare in welcher
+       Kategorie liegen, getrennt nach übersehen / fälschlich verbunden.
+     - "Was bedeuten die Kategorien?" (aufklappbar).
+
+  b) Ansicht "Fehler je Modell"  (alle Fehler EINES Modells mit Sätzen)
+     - Modell auswählen, optional ein Dokument und der Schalter
+       "Nur Fehler, die kein anderes Modell macht".
+     - Zwei Reiter: "Übersehen (n)" und "Fälschlich verbunden (n)".
+     - Tabelle mit Dokument, Kante, Originalsatz, LS-Satz (ganz, mit
+       Zeilenumbruch), P(Entailment) dieses Modells, Art der Verbindung in
+       der Annotation (nur bei übersehen), "andere auch falsch" (z. B. 4/5 =
+       vier der fünf anderen Modelle irren sich hier auch), Kategorie, Notiz.
+     - Darunter: "Als CSV herunterladen" und "Paar im Detail" (siehe d).
+
+  c) Ansicht "Alle Fehlerpaare"  (jedes Paar, bei dem sich mindestens ein
+     Modell irrt, alle Modelle nebeneinander)
+     - Filter: Fehlerart, Dokument, Kategorie. Unter "Weitere Filter":
+       Modelle, "falsch bei mindestens ... Modellen", Sortierung.
+     - Eine Zeile pro Satzpaar mit Dokument, Kante, Fehlerart, Annotation,
+       "Fehler bei x/6", beiden Sätzen und einer Spalte pro Modell:
+         ✗ 0.12  = Modell liegt falsch, P(Entailment) = 0,12
+         ✓ 0.91  = Modell liegt richtig
+       dazu Kategorie und Notiz. Ist die Tabelle zu breit, kann man sie
+       seitlich scrollen.
+     - Darunter: "Als CSV herunterladen" und "Paar im Detail".
+
+  In b) und c) sind die Tabellen zunächst reine Lesetabellen (Sätze
+  vollständig). Mit dem Schalter "Einordnen (Kategorie und Notiz
+  bearbeiten)" wird daraus eine bearbeitbare Tabelle: Kategorie und Notiz
+  stehen dann vorne, lange Sätze werden abgeschnitten (ganzer Satz beim
+  Draufklicken). Siehe 11.3.
+
+  d) Paar im Detail (aufklappbar unter jeder Tabelle)
+     - der Originalsatz und der LS-Satz mit dem Satz davor und danach,
+     - womit die beiden Sätze in der Annotation verbunden sind,
+     - pro Modell: Ergebnis, gewerteter Wert, Schwellenwert und jede
+       Prüfung einzeln als Entailment / Neutral / Widerspruch
+       (Original -> LS, mit Vorsatz, LS -> Original).
+     Hier sieht man z. B., ob ein Modell "neutral" oder "Widerspruch"
+     gesagt hat, und ob der Kontext geholfen hätte.
+
+11.3 Fehler selbst einordnen (Kategorien)
+  Schalter "Einordnen (Kategorie und Notiz bearbeiten)" einschalten (in
+  "Fehler je Modell" oder "Alle Fehlerpaare"). Dann kann man in der Spalte
+  "Kategorie" eine Kategorie wählen und in "Notiz" etwas dazuschreiben
+  (Doppelklick in die Zelle). Das wird sofort gespeichert.
+  "–" entfernt die Einordnung wieder.
+
+  Kategorien:
+    Freie Umformulierung            gleicher Inhalt, ganz andere Wörter
+    Fehlender Kontext               LS-Satz bezieht sich auf einen Vorsatz
+                                    ("Sie", "Dort", "Das")
+    Zusatzinformation im LS-Satz    LS-Satz enthält etwas, das im
+                                    Originalsatz nicht steht
+    Allgemeinwissen / Erklärung     LS-Satz ist allgemein gültig oder
+                                    erklärt einen Begriff
+    Inhalt in anderem Originalsatz  Modell verbindet einen Satz, der
+                                    dasselbe sagt wie der annotierte
+    Teilinhalt                      nur ein Teil des LS-Satzes folgt aus
+                                    dem Originalsatz
+    Annotation fraglich             eigentlich hat das Modell recht
+    Eindeutiger Modellfehler        kein besonderer Grund erkennbar
+    Sonstiges                       siehe Notiz
+  Die Liste steht in simple-features-workbench/error_categories.py und
+  kann dort erweitert werden.
+
+  Wichtig:
+  - Die Einordnung gehört zum Satzpaar, nicht zum Modell. "O3 -> S5 ist
+    eine freie Umformulierung" gilt für jedes Modell, das sich dort irrt.
+  - Gespeichert wird in annotations/_error_categories/<Annotator>/
+    <Korpus>.json, getrennt von den Annotationen.
+  - Einordnen kann nur die Person, deren Annotationen ausgewertet werden
+    (angemeldete Person = "Annotationen von"). Alle anderen sehen die
+    Einordnung nur.
+  - Ändern sich später die Satzgrenzen eines Textes, gelten die alten
+    Einträge als veraltet und werden nicht mehr angezeigt.
+
+11.4 Erster Blick auf die Zahlen (noch ohne Einordnung)
+  Alle 6 Modelle, Original -> LS, ohne Kontext:
+                          Paare mit       davon bei ALLEN 6 Modellen falsch
+                          mind. 1 Fehler  übersehen          fälschlich
+  einheitlich 0,5         260             19 (8 Erläut.)     4
+  jeweils bester          204             22 (9 Erläut.)     4
+
+  23 bis 26 Paare bewertet also kein Modell richtig. Darunter ist die
+  Hälfte aller Erläuterungen (8 bzw. 9 von 16). Die übrigen gemeinsamen
+  Fehler sind vor allem:
+    - Schlussfolgerungen: "Beton stark beschädigt" -> "Die alte Brücke
+      ist kaputt."
+    - fehlender Kontext: "Darum dürfen die Kinder dort keinen Sport
+      machen.", "Der neue Preis gilt ab Januar."
+    - Zusatzinformation: "Container aufgestellt" -> "Kinder in Containern
+      betreut"
+    - mögliche Annotationsfragen: In 04_fussball verbinden alle Modelle
+      "gewann die Mannschaft das Spiel ..." mit "Der Fußball·verein ...
+      hat ein wichtiges Spiel gewonnen.", die Annotation nicht.
+  Eine richtige Auszählung gibt es erst, wenn die Fehler eingeordnet sind.
+
+
+--------------------------------------------------------------------------------
+12. FAZIT UND EINSCHRÄNKUNGEN
+--------------------------------------------------------------------------------
+
+Fazit:
+  - Satzweise NLI findet die Verbindungen mit F1 etwa 0,75 (bisheriges
+    Modell). Mit einem besseren Modell (bge-m3 oder GBERT) sind es etwa
+    0,83, ohne Erläuterungen etwa 0,87 (Abschnitt 10).
+  - Die beste Richtung ist Original -> LS.
+  - Der Schwellenwert ist zwischen 0,3 und 0,7 kaum entscheidend.
+  - Die Hauptprobleme sind Erläuterungen und freie Umformulierungen.
+    Dagegen hilft auch Kontext kaum.
+  - Ohne Erläuterungssätze steigt F1 nur auf etwa 0,79. Die meisten
+    Fehler liegen bei den Standard-Verbindungen (Abschnitt 9).
+
+Einschränkungen:
+  - Der Testkorpus ist klein (20 Texte) und ausgedacht. Die LS-Fassungen
+    sind von einem Sprachmodell geschrieben, nicht von Fachleuten für
+    Leichte Sprache.
+  - Es gibt nur eine Annotatorin oder einen Annotator. Wie sehr sich
+    Menschen untereinander einig sind, wissen wir noch nicht. Das wäre die
+    natürliche Obergrenze für das Modell.
+  - Der "beste Schwellenwert" passt vor allem zu genau diesen Texten.
+    Auf anderen Texten kann er anders liegen.
+
+Mögliche nächste Schritte:
+  - Den Abgleich auf echten Daten laufen lassen (z. B. ASGC).
+  - Weitere Personen annotieren lassen und ihre Übereinstimmung messen.
+  - Die besten Modelle aus Abschnitt 10 auf echten Daten vergleichen und
+    danach entscheiden, ob app.py das Modell wechselt.
+  - Die Fehler in der Fehleranalyse einordnen (Abschnitt 11) und auszählen,
+    welche Fehlerarten am häufigsten sind.
+
+
+--------------------------------------------------------------------------------
+13. BEFEHLE UND DATEIEN ZUM NACHSCHLAGEN
+--------------------------------------------------------------------------------
+
+Alle Befehle im Projektordner ausführen.
+
+Testkorpus aufbereiten (nach Änderungen an den Rohtexten):
+  poetry run python data_preparation/preparation/build_testkorpus.py
+
+NLI-Werte berechnen:
+  poetry run python data_preparation/features/run_nli_alignment.py
+    --corpus ASGC        anderer Korpus (Standard: Testkorpus)
+    --docs 01_x 02_y     nur bestimmte Dokumente
+    --no-reverse         ohne Richtung LS -> Original
+    --no-context         ohne Kontext-Variante
+    --overwrite          alles neu berechnen
+    --model gbert-german-zeroshot   anderes Modell (Schlüssel, Abschnitt 10)
+    --model all          alle Modelle nacheinander
+    --list-models        bekannte Modelle anzeigen
+  Bereits aktuelle Ergebnisse werden automatisch übersprungen.
+
+Abgleich auf der Kommandozeile:
+  poetry run python simple-features-workbench/nli_eval.py --annotator JB
+    --model bge-m3-zeroshot  anderes Modell (Standard: mdeberta-2mil7)
+    --compare-models     alle berechneten Modelle in einer Tabelle vergleichen
+    --threshold 0.4      anderer Schwellenwert (Standard: 0,5)
+    --direction either   Richtung (orig_to_simple, simple_to_orig, either)
+    --context            mit Kontext
+    --without-explanations  Erläuterungssätze nicht bewerten (Abschnitt 9)
+    --errors             Fehlerlisten mit Satztexten ausgeben
+    --include-unfinished auch nicht fertige Annotationen
+
+Annotationstool (mit Tab "NLI-Abgleich" unter "Auswertung"):
+  poetry run streamlit run simple-features-workbench/annotationtool.py
+
+Tests:
+  poetry run pytest tests
+
+Dateien:
+  simple-features-workbench/nli.py           NLI-Modell (auch für app.py)
+  simple-features-workbench/nli_eval.py      Abgleich und Kennzahlen
+  simple-features-workbench/annotationtool.py Annotationstool mit Anzeige
+  data_preparation/features/run_nli_alignment.py   Berechnung der NLI-Werte
+  simple-features-workbench/nli_models.py    Liste der vergleichbaren Modelle
+  simple-features-workbench/error_categories.py  Fehler-Kategorien und
+                                             ihre Speicherung
+  annotations/_error_categories/<Annotator>/<Korpus>.json
+                                             eingeordnete Fehler
+  data_preparation/cache/nli/<Modell>/<Korpus>/  gespeicherte NLI-Ergebnisse
+  annotations/<Annotator>/<Korpus>/          Annotationen
+  tests/test_nli_eval.py                     Tests für den Abgleich

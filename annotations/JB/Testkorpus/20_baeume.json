@@ -1,0 +1,172 @@
+{
+  "schema_version": 4,
+  "annotator": "jb",
+  "corpus": "Testkorpus",
+  "doc": "20_baeume",
+  "orig_file": "20_baeume.xmi",
+  "simple_file": "20_baeume.xmi",
+  "orig_sentences": [
+    {
+      "id": 0,
+      "begin": 0,
+      "end": 82
+    },
+    {
+      "id": 1,
+      "begin": 83,
+      "end": 160
+    },
+    {
+      "id": 2,
+      "begin": 161,
+      "end": 266
+    },
+    {
+      "id": 3,
+      "begin": 267,
+      "end": 379
+    },
+    {
+      "id": 4,
+      "begin": 380,
+      "end": 507
+    },
+    {
+      "id": 5,
+      "begin": 508,
+      "end": 576
+    },
+    {
+      "id": 6,
+      "begin": 577,
+      "end": 644
+    },
+    {
+      "id": 7,
+      "begin": 645,
+      "end": 733
+    }
+  ],
+  "simple_sentences": [
+    {
+      "id": 0,
+      "begin": 0,
+      "end": 37
+    },
+    {
+      "id": 1,
+      "begin": 38,
+      "end": 90
+    },
+    {
+      "id": 2,
+      "begin": 91,
+      "end": 133
+    },
+    {
+      "id": 3,
+      "begin": 134,
+      "end": 174
+    },
+    {
+      "id": 4,
+      "begin": 175,
+      "end": 212
+    },
+    {
+      "id": 5,
+      "begin": 213,
+      "end": 253
+    },
+    {
+      "id": 6,
+      "begin": 254,
+      "end": 292
+    },
+    {
+      "id": 7,
+      "begin": 293,
+      "end": 328
+    },
+    {
+      "id": 8,
+      "begin": 329,
+      "end": 375
+    },
+    {
+      "id": 9,
+      "begin": 376,
+      "end": 421
+    },
+    {
+      "id": 10,
+      "begin": 422,
+      "end": 461
+    }
+  ],
+  "alignment": [
+    [
+      0,
+      0,
+      "standard"
+    ],
+    [
+      0,
+      1,
+      "standard"
+    ],
+    [
+      1,
+      2,
+      "standard"
+    ],
+    [
+      2,
+      3,
+      "standard"
+    ],
+    [
+      2,
+      4,
+      "standard"
+    ],
+    [
+      3,
+      5,
+      "standard"
+    ],
+    [
+      4,
+      6,
+      "standard"
+    ],
+    [
+      4,
+      7,
+      "standard"
+    ],
+    [
+      5,
+      8,
+      "standard"
+    ],
+    [
+      7,
+      9,
+      "standard"
+    ],
+    [
+      7,
+      10,
+      "standard"
+    ]
+  ],
+  "no_match": {
+    "orig": [
+      6
+    ],
+    "simple": []
+  },
+  "status": "done",
+  "updated": "2026-11-30T17:51:17"
+}

@@ -1,0 +1,439 @@
+{
+  "schema_version": 2,
+  "annotator": "JB",
+  "corpus": "ASGC",
+  "doc": "behindertenbeauftragter.de__DE__X__der-beauftragte__dienstsitz__dienstsitz-node.html",
+  "orig_file": "behindertenbeauftragter.de__DE__AS__der-beauftragte__dienstsitz__dienstsitz-node.html_as.xmi",
+  "simple_file": "behindertenbeauftragter.de__DE__LS__der-beauftragte__dienstsitz__dienstsitz-node.html_ls.xmi",
+  "orig_sentences": [
+    {
+      "id": 0,
+      "begin": 0,
+      "end": 179
+    },
+    {
+      "id": 1,
+      "begin": 180,
+      "end": 273
+    },
+    {
+      "id": 2,
+      "begin": 274,
+      "end": 353
+    },
+    {
+      "id": 3,
+      "begin": 354,
+      "end": 446
+    },
+    {
+      "id": 4,
+      "begin": 446,
+      "end": 610
+    },
+    {
+      "id": 5,
+      "begin": 611,
+      "end": 679
+    },
+    {
+      "id": 6,
+      "begin": 680,
+      "end": 734
+    },
+    {
+      "id": 7,
+      "begin": 735,
+      "end": 740
+    },
+    {
+      "id": 8,
+      "begin": 741,
+      "end": 794
+    },
+    {
+      "id": 9,
+      "begin": 795,
+      "end": 935
+    },
+    {
+      "id": 10,
+      "begin": 935,
+      "end": 1167
+    },
+    {
+      "id": 11,
+      "begin": 1168,
+      "end": 1248
+    },
+    {
+      "id": 12,
+      "begin": 1248,
+      "end": 1444
+    },
+    {
+      "id": 13,
+      "begin": 1445,
+      "end": 1545
+    },
+    {
+      "id": 14,
+      "begin": 1545,
+      "end": 1656
+    },
+    {
+      "id": 15,
+      "begin": 1657,
+      "end": 1815
+    },
+    {
+      "id": 16,
+      "begin": 1815,
+      "end": 1929
+    },
+    {
+      "id": 17,
+      "begin": 1930,
+      "end": 2023
+    },
+    {
+      "id": 18,
+      "begin": 2024,
+      "end": 2074
+    },
+    {
+      "id": 19,
+      "begin": 2075,
+      "end": 2144
+    },
+    {
+      "id": 20,
+      "begin": 2144,
+      "end": 2183
+    },
+    {
+      "id": 21,
+      "begin": 2184,
+      "end": 2400
+    },
+    {
+      "id": 22,
+      "begin": 2401,
+      "end": 2546
+    },
+    {
+      "id": 23,
+      "begin": 2546,
+      "end": 2671
+    },
+    {
+      "id": 24,
+      "begin": 2672,
+      "end": 2820
+    },
+    {
+      "id": 25,
+      "begin": 2821,
+      "end": 2923
+    },
+    {
+      "id": 26,
+      "begin": 2924,
+      "end": 3004
+    },
+    {
+      "id": 27,
+      "begin": 3005,
+      "end": 3136
+    },
+    {
+      "id": 28,
+      "begin": 3136,
+      "end": 3146
+    },
+    {
+      "id": 29,
+      "begin": 3147,
+      "end": 3306
+    },
+    {
+      "id": 30,
+      "begin": 3307,
+      "end": 3418
+    },
+    {
+      "id": 31,
+      "begin": 3419,
+      "end": 3646
+    }
+  ],
+  "simple_sentences": [
+    {
+      "id": 0,
+      "begin": 0,
+      "end": 77
+    },
+    {
+      "id": 1,
+      "begin": 78,
+      "end": 132
+    },
+    {
+      "id": 2,
+      "begin": 132,
+      "end": 265
+    },
+    {
+      "id": 3,
+      "begin": 265,
+      "end": 298
+    },
+    {
+      "id": 4,
+      "begin": 298,
+      "end": 347
+    },
+    {
+      "id": 5,
+      "begin": 348,
+      "end": 354
+    },
+    {
+      "id": 6,
+      "begin": 355,
+      "end": 412
+    },
+    {
+      "id": 7,
+      "begin": 412,
+      "end": 457
+    },
+    {
+      "id": 8,
+      "begin": 457,
+      "end": 513
+    },
+    {
+      "id": 9,
+      "begin": 513,
+      "end": 559
+    },
+    {
+      "id": 10,
+      "begin": 559,
+      "end": 606
+    },
+    {
+      "id": 11,
+      "begin": 606,
+      "end": 672
+    },
+    {
+      "id": 12,
+      "begin": 672,
+      "end": 772
+    },
+    {
+      "id": 13,
+      "begin": 772,
+      "end": 818
+    },
+    {
+      "id": 14,
+      "begin": 818,
+      "end": 861
+    },
+    {
+      "id": 15,
+      "begin": 861,
+      "end": 916
+    },
+    {
+      "id": 16,
+      "begin": 916,
+      "end": 980
+    },
+    {
+      "id": 17,
+      "begin": 980,
+      "end": 1009
+    },
+    {
+      "id": 18,
+      "begin": 1009,
+      "end": 1049
+    },
+    {
+      "id": 19,
+      "begin": 1049,
+      "end": 1072
+    },
+    {
+      "id": 20,
+      "begin": 1073,
+      "end": 1082
+    },
+    {
+      "id": 21,
+      "begin": 1082,
+      "end": 1157
+    },
+    {
+      "id": 22,
+      "begin": 1157,
+      "end": 1191
+    },
+    {
+      "id": 23,
+      "begin": 1191,
+      "end": 1230
+    },
+    {
+      "id": 24,
+      "begin": 1230,
+      "end": 1280
+    },
+    {
+      "id": 25,
+      "begin": 1280,
+      "end": 1340
+    },
+    {
+      "id": 26,
+      "begin": 1340,
+      "end": 1389
+    },
+    {
+      "id": 27,
+      "begin": 1389,
+      "end": 1452
+    },
+    {
+      "id": 28,
+      "begin": 1452,
+      "end": 1478
+    },
+    {
+      "id": 29,
+      "begin": 1478,
+      "end": 1539
+    },
+    {
+      "id": 30,
+      "begin": 1539,
+      "end": 1619
+    },
+    {
+      "id": 31,
+      "begin": 1619,
+      "end": 1645
+    },
+    {
+      "id": 32,
+      "begin": 1645,
+      "end": 1721
+    },
+    {
+      "id": 33,
+      "begin": 1721,
+      "end": 1747
+    },
+    {
+      "id": 34,
+      "begin": 1747,
+      "end": 1819
+    },
+    {
+      "id": 35,
+      "begin": 1819,
+      "end": 1885
+    },
+    {
+      "id": 36,
+      "begin": 1885,
+      "end": 1901
+    },
+    {
+      "id": 37,
+      "begin": 1902,
+      "end": 1907
+    },
+    {
+      "id": 38,
+      "begin": 1908,
+      "end": 2041
+    },
+    {
+      "id": 39,
+      "begin": 2042,
+      "end": 2133
+    },
+    {
+      "id": 40,
+      "begin": 2133,
+      "end": 2153
+    },
+    {
+      "id": 41,
+      "begin": 2153,
+      "end": 2239
+    },
+    {
+      "id": 42,
+      "begin": 2239,
+      "end": 2289
+    },
+    {
+      "id": 43,
+      "begin": 2289,
+      "end": 2343
+    },
+    {
+      "id": 44,
+      "begin": 2343,
+      "end": 2388
+    },
+    {
+      "id": 45,
+      "begin": 2388,
+      "end": 2456
+    },
+    {
+      "id": 46,
+      "begin": 2456,
+      "end": 2569
+    },
+    {
+      "id": 47,
+      "begin": 2569,
+      "end": 2610
+    },
+    {
+      "id": 48,
+      "begin": 2610,
+      "end": 2790
+    },
+    {
+      "id": 49,
+      "begin": 2790,
+      "end": 2853
+    },
+    {
+      "id": 50,
+      "begin": 2853,
+      "end": 2919
+    },
+    {
+      "id": 51,
+      "begin": 2919,
+      "end": 2967
+    }
+  ],
+  "alignment": [],
+  "no_match": {
+    "orig": [],
+    "simple": []
+  },
+  "status": "done",
+  "updated": "2026-11-20T11:55:05"
+}

@@ -1,0 +1,162 @@
+{
+  "schema_version": 4,
+  "annotator": "jb",
+  "corpus": "Testkorpus",
+  "doc": "06_turnhalle",
+  "orig_file": "06_turnhalle.xmi",
+  "simple_file": "06_turnhalle.xmi",
+  "orig_sentences": [
+    {
+      "id": 0,
+      "begin": 0,
+      "end": 57
+    },
+    {
+      "id": 1,
+      "begin": 58,
+      "end": 134
+    },
+    {
+      "id": 2,
+      "begin": 135,
+      "end": 248
+    },
+    {
+      "id": 3,
+      "begin": 249,
+      "end": 346
+    },
+    {
+      "id": 4,
+      "begin": 347,
+      "end": 436
+    },
+    {
+      "id": 5,
+      "begin": 437,
+      "end": 511
+    },
+    {
+      "id": 6,
+      "begin": 512,
+      "end": 581
+    },
+    {
+      "id": 7,
+      "begin": 582,
+      "end": 642
+    }
+  ],
+  "simple_sentences": [
+    {
+      "id": 0,
+      "begin": 0,
+      "end": 60
+    },
+    {
+      "id": 1,
+      "begin": 61,
+      "end": 95
+    },
+    {
+      "id": 2,
+      "begin": 96,
+      "end": 127
+    },
+    {
+      "id": 3,
+      "begin": 128,
+      "end": 152
+    },
+    {
+      "id": 4,
+      "begin": 153,
+      "end": 202
+    },
+    {
+      "id": 5,
+      "begin": 203,
+      "end": 264
+    },
+    {
+      "id": 6,
+      "begin": 265,
+      "end": 297
+    },
+    {
+      "id": 7,
+      "begin": 298,
+      "end": 354
+    },
+    {
+      "id": 8,
+      "begin": 355,
+      "end": 414
+    },
+    {
+      "id": 9,
+      "begin": 415,
+      "end": 453
+    }
+  ],
+  "alignment": [
+    [
+      0,
+      0,
+      "standard"
+    ],
+    [
+      1,
+      1,
+      "standard"
+    ],
+    [
+      2,
+      2,
+      "standard"
+    ],
+    [
+      2,
+      3,
+      "standard"
+    ],
+    [
+      2,
+      4,
+      "standard"
+    ],
+    [
+      3,
+      5,
+      "standard"
+    ],
+    [
+      3,
+      6,
+      "standard"
+    ],
+    [
+      4,
+      7,
+      "standard"
+    ],
+    [
+      5,
+      8,
+      "standard"
+    ],
+    [
+      6,
+      9,
+      "standard"
+    ]
+  ],
+  "no_match": {
+    "orig": [
+      7
+    ],
+    "simple": []
+  },
+  "status": "done",
+  "updated": "2026-11-27T12:58:28"
+}

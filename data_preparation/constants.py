@@ -16,3 +16,7 @@ DEplain_PLAIN = Path("data/deplain/plain")
 
 Leiko_PLAIN = Path("data/Leiko_1.5/plain")
 Leiko_EASY = Path("data/Leiko_1.5/easy")
+
+# 10 ausgedachte Lokalnachrichten + Leichte Sprache (preparation/build_testkorpus.py)
+TESTKORPUS_ORIG = Path("data/testkorpus/orig")
+TESTKORPUS_EASY = Path("data/testkorpus/easy")

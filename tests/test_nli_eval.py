@@ -11,6 +11,7 @@ import pytest
 
 import annotation_io as aio
 import nli_eval as ne
+import nli_models as nm
 
 
 def sentences(n: int, prefix: str) -> list[dict]:
@@ -181,7 +182,7 @@ def corpus_dirs(tmp_path, monkeypatch):
     (nli_dir / ne.DEFAULT_MODEL / "Test").mkdir(parents=True)
 
     def add(doc: str, status: str = "done", with_nli: bool = True, broken_spans: bool = False,
-            model: str = ne.DEFAULT_MODEL, forward: list | None = None):
+            model: str = ne.DEFAULT_MODEL, forward: list | None = None, folder_name: str = "Test"):
         ann = make_annotation(status)
         ann["doc"] = doc
         _write(ann_dir / "JB" / "Test" / f"{doc}.json", ann)
@@ -191,7 +192,7 @@ def corpus_dirs(tmp_path, monkeypatch):
                 nli["orig_to_simple"] = [[probs(p) for p in row] for row in forward]
             if broken_spans:
                 nli["orig_spans"][0] = [1, 2]
-            folder = nli_dir / model / "Test"
+            folder = nli_dir / model / folder_name
             folder.mkdir(parents=True, exist_ok=True)
             (folder / f"{doc}.json").write_text(json.dumps(nli), encoding="utf-8")
 
@@ -525,3 +526,37 @@ def test_error_categories_folder_is_not_an_annotator(tmp_path, monkeypatch):
     (tmp_path / "JB").mkdir()
     ec.save_entries("JB", "Test", {}, None)
     assert aio.list_annotators() == ["JB"]
+
+
+# --------------------------------------------------------------------------- Textvarianten
+
+def test_variant_folder():
+    assert nm.variant_folder("Test") == "Test"
+    assert nm.variant_folder("Test", nm.TEXT_LS_NORMALIZED) == "Test__ls-normalized"
+    with pytest.raises(ValueError):
+        nm.variant_folder("Test", "gibt-es-nicht")
+
+
+def test_load_with_variant(corpus_dirs):
+    ann_dir, add = corpus_dirs
+    add("a")
+    add("b", folder_name="Test__ls-normalized", forward=PERFECT)
+    norm = ne.load_corpus("JB", "Test", annotation_dir=ann_dir, variant=nm.TEXT_LS_NORMALIZED)
+    assert [d.doc for d in norm.docs] == ["b"]
+    assert "--normalize-simple" in norm.skipped["a"]
+    raw = ne.load_corpus("JB", "Test", annotation_dir=ann_dir)
+    assert [d.doc for d in raw.docs] == ["a"]
+    assert ne.available_models("Test", nm.TEXT_LS_NORMALIZED) == [ne.DEFAULT_MODEL]
+    rows, common = ne.compare_models("JB", "Test", annotation_dir=ann_dir,
+                                     variant=nm.TEXT_LS_NORMALIZED)
+    assert common == ["b"] and rows[0]["f1"] == 1.0
+
+
+def test_normalize_simple_sentence():
+    import sys
+    root = Path(__file__).resolve().parents[1]
+    sys.path[:0] = [str(root / "data_preparation" / "features"), str(root / "data_preparation")]
+    import run_nli_alignment as rna
+    assert (rna.normalize_simple_sentence("Die Bau·stelle ist am Rat·haus.")
+            == "Die Baustelle ist am Rathaus.")
+    assert rna.normalize_simple_sentence("Offen von 10-15 Uhr.") == "Offen von 10-15 Uhr."

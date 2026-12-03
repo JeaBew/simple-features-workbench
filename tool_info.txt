@@ -1,0 +1,81 @@
+ANNOTATIONSTOOL: FUNKTIONEN (Kurzfassung)
+Stand: 03.12.2026 · Ausführlich: info.txt
+
+START
+  poetry run streamlit run simple-features-workbench/annotationtool.py
+
+SEITENLEISTE
+  Annotator:in (Kürzel), Korpus, Fortschritt ("x von y fertig"),
+  Dokument mit Vor/Zurück und Sprung zum nächsten offenen Dokument.
+  Umschalten zwischen den Modi "Annotieren" und "Auswertung".
+
+--------------------------------------------------------------------------------
+MODUS "ANNOTIEREN"
+  Annotieren (grafisch) Standardansicht (erster Reiter): Original- und
+                        LS-Sätze (O, S) in zwei Spalten, Verbindungen per
+                        Klick. Mehrere S = Satz geteilt, mehrere O mit
+                        demselben S = zusammengefasst.
+  Annotieren (Liste)    Zweiter Reiter: dieselben Verbindungen als Auswahl-
+                        liste pro Originalsatz.
+  Verbindungsarten      Standard oder Erläuterung (S erklärt einen Begriff).
+  Kein Gegenstück       O gestrichen oder S neu hinzugefügt.
+  Speichern             Jede Änderung wird sofort gespeichert.
+  Status                "In Bearbeitung" / "Fertig". Fertig = schreibgeschützt,
+                        "Weiter bearbeiten" hebt das wieder auf.
+  Ablage                annotations/<Annotator>/<Korpus>/<doc>.json
+                        (nur Satz-IDs und Zeichenpositionen, keine Texte)
+
+--------------------------------------------------------------------------------
+MODUS "AUSWERTUNG"
+  "Annotationen von"    Wessen Annotationen angezeigt werden.
+
+  Tab "Dieses Dokument" Grafik der Verbindungen, Gruppen (zusammenhängende
+                        Sätze), Download als JSON.
+  Tab "Ganzes Korpus"   Statistik über alle Dokumente: Gruppentypen (1:1,
+                        1:n, n:1, n:m, gestrichen, hinzugefügt, offen) und
+                        Verbindungen nach Art. Export als JSONL.
+
+  Tab "NLI-Abgleich"    Vergleich der Annotation mit den NLI-Modellen.
+    Einstellungen (gelten für alle Unter-Tabs):
+      Modell              eines der 6 berechneten Modelle
+      Richtung            Original -> LS (Standard), LS -> Original, beide
+      Kontext             vorherigen LS-Satz mitprüfen (an/aus)
+      Ohne Erläuterungen  Erläuterungssätze nicht bewerten (an/aus)
+      LS normalisiert     LS ohne Mediopunkte (an/aus)
+      Schwellenwert       ab welchem P(Entailment) ein Paar "verbunden" ist
+
+    Unter-Tab "Dokument"
+      Grafik: grün = Annotation und Modell, orange gestrichelt = vom Modell
+      übersehen, lila gepunktet = nur Modell. Beim Darüberfahren werden
+      Verbindungen und Werte angezeigt. Bei nicht fertigen Annotationen
+      erscheint der Abgleich erst nach "Trotzdem anzeigen".
+    Unter-Tab "Ganzes Korpus"
+      P/R/F1, Kurve über den Schwellenwert, bester Schwellenwert mit Knopf
+      "Übernehmen", Tabelle je Dokument, alle Abweichungen.
+    Unter-Tab "Modellvergleich"
+      Alle Modelle auf denselben Texten: P/R/F1, AP, bester F1 und
+      F1-Kurve je Modell.
+    Unter-Tab "Fehleranalyse"
+      Schwellenwert je Modell: einheitlich oder jeweils der beste.
+      Ansicht "Überblick"          Fehler je Modell, Paare, die alle Modelle
+                                   falsch bewerten, Auszählung der Kategorien.
+      Ansicht "Fehler je Modell"   Alle Fehler eines Modells mit beiden
+                                   Sätzen, getrennt nach "übersehen" und
+                                   "fälschlich verbunden".
+      Ansicht "Alle Fehlerpaare"   Jedes Paar mit Fehler, alle Modelle
+                                   nebeneinander (✗/✓ und Wert), mit Filtern.
+      Einordnen                    Schalter "Einordnen": Kategorie und Notiz
+                                   je Paar, sofort gespeichert unter
+                                   annotations/_error_categories/.
+      Außerdem                     "Paar im Detail" (Kontextsätze, alle
+                                   Modellwerte), CSV-Download.
+
+--------------------------------------------------------------------------------
+DAZUGEHÖRIGE SKRIPTE (im Projektordner)
+  Testkorpus aufbereiten  poetry run python data_preparation/preparation/build_testkorpus.py
+  NLI berechnen           poetry run python data_preparation/features/run_nli_alignment.py --model all
+                          (zusätzlich --normalize-simple für "LS normalisiert")
+  Abgleich ohne Tool      poetry run python simple-features-workbench/nli_eval.py --annotator JB
+                          (--compare-models, --without-explanations, --context,
+                           --ls-normalized, --errors)
+  Tests                   poetry run pytest tests

@@ -1,0 +1,172 @@
+{
+  "schema_version": 4,
+  "annotator": "jb",
+  "corpus": "Testkorpus",
+  "doc": "25_volkshochschule",
+  "orig_file": "25_volkshochschule.xmi",
+  "simple_file": "25_volkshochschule.xmi",
+  "orig_sentences": [
+    {
+      "id": 0,
+      "begin": 0,
+      "end": 90
+    },
+    {
+      "id": 1,
+      "begin": 91,
+      "end": 192
+    },
+    {
+      "id": 2,
+      "begin": 193,
+      "end": 306
+    },
+    {
+      "id": 3,
+      "begin": 307,
+      "end": 410
+    },
+    {
+      "id": 4,
+      "begin": 411,
+      "end": 490
+    },
+    {
+      "id": 5,
+      "begin": 491,
+      "end": 563
+    },
+    {
+      "id": 6,
+      "begin": 564,
+      "end": 649
+    },
+    {
+      "id": 7,
+      "begin": 650,
+      "end": 687
+    }
+  ],
+  "simple_sentences": [
+    {
+      "id": 0,
+      "begin": 0,
+      "end": 45
+    },
+    {
+      "id": 1,
+      "begin": 46,
+      "end": 102
+    },
+    {
+      "id": 2,
+      "begin": 103,
+      "end": 130
+    },
+    {
+      "id": 3,
+      "begin": 131,
+      "end": 175
+    },
+    {
+      "id": 4,
+      "begin": 176,
+      "end": 206
+    },
+    {
+      "id": 5,
+      "begin": 207,
+      "end": 246
+    },
+    {
+      "id": 6,
+      "begin": 247,
+      "end": 309
+    },
+    {
+      "id": 7,
+      "begin": 310,
+      "end": 365
+    },
+    {
+      "id": 8,
+      "begin": 366,
+      "end": 408
+    },
+    {
+      "id": 9,
+      "begin": 409,
+      "end": 470
+    },
+    {
+      "id": 10,
+      "begin": 471,
+      "end": 507
+    }
+  ],
+  "alignment": [
+    [
+      0,
+      0,
+      "standard"
+    ],
+    [
+      0,
+      1,
+      "erlaeuterung"
+    ],
+    [
+      1,
+      2,
+      "standard"
+    ],
+    [
+      1,
+      3,
+      "standard"
+    ],
+    [
+      1,
+      4,
+      "standard"
+    ],
+    [
+      2,
+      5,
+      "standard"
+    ],
+    [
+      2,
+      6,
+      "standard"
+    ],
+    [
+      3,
+      7,
+      "standard"
+    ],
+    [
+      5,
+      8,
+      "standard"
+    ],
+    [
+      6,
+      9,
+      "standard"
+    ],
+    [
+      7,
+      10,
+      "standard"
+    ]
+  ],
+  "no_match": {
+    "orig": [
+      4
+    ],
+    "simple": []
+  },
+  "status": "done",
+  "updated": "2026-12-03T07:29:24"
+}

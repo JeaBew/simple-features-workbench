@@ -9,6 +9,12 @@ mit beliebigem Schwellenwert laufen kann, ohne das Modell erneut zu starten.
 Die Sätze kommen aus denselben CAS-Dateien wie im Annotationstool (spaCy-Satzgrenzen),
 deshalb passen die Satznummern direkt zu den Kanten in annotations/<Annotator>/<Korpus>/.
 
+Textvariante --normalize-simple: Die Sätze der Leichten Sprache werden vor der Prüfung
+normalisiert (Mediopunkte und Bindestriche zwischen Buchstaben entfernt, wie in
+data_preparation/normalizer.py: "Fahr·rad" -> "Fahrrad"). Der Originaltext bleibt
+unverändert (dort stehen Bindestriche wie in "Sonn- und Feiertagen", die nicht wegsollen).
+Ergebnisse dann unter data_preparation/cache/nli/<Modell>/<Korpus>__ls-normalized/.
+
 Ausgabe: data_preparation/cache/nli/<Modell>/<Korpus>/<doc>.json mit
     orig_sentences / simple_sentences             Satztexte
     orig_spans / simple_spans                     [begin, end] je Satz (wie in den
@@ -35,6 +41,7 @@ Start (im Projektordner):
     poetry run python data_preparation/features/run_nli_alignment.py --corpus ASGC --docs 01_x
     poetry run python data_preparation/features/run_nli_alignment.py --model xlmr-large-xnli
     poetry run python data_preparation/features/run_nli_alignment.py --model all
+    poetry run python data_preparation/features/run_nli_alignment.py --model all --normalize-simple
     poetry run python data_preparation/features/run_nli_alignment.py --list-models
 Vorhandene Ergebnisse mit gleichem Modell und gleichen Sätzen werden übersprungen
 (--overwrite erzwingt eine Neuberechnung).
@@ -54,14 +61,31 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT_ROOT / "simple-features-workbench"))
 
 from corpus_utils import CACHE_DIR, PAIRED_CORPORA, get_paired_files, load_sentences  # noqa: E402
-from nli_models import DEFAULT_MODEL, LABELS, MODELS, NliModel  # noqa: E402
+from nli_models import (DEFAULT_MODEL, LABELS, MODELS, TEXT_LS_NORMALIZED, TEXT_RAW,  # noqa: E402
+                        NliModel, variant_folder)
 
 NLI_CACHE_DIR = CACHE_DIR / "nli"
 SCHEMA_VERSION = 4  # 2: orig_spans/simple_spans, 3: Kontext-Variante, 4: Modellordner
 
 
-def result_path(model_key: str, corpus: str, doc: str) -> Path:
-    return NLI_CACHE_DIR / model_key / corpus / f"{doc}.json"
+def result_path(model_key: str, corpus: str, doc: str, variant: str = TEXT_RAW) -> Path:
+    return NLI_CACHE_DIR / model_key / variant_folder(corpus, variant) / f"{doc}.json"
+
+
+def normalize_simple_sentence(text: str) -> str:
+    """Mediopunkte und Bindestriche wie normalizer.normalize_token entfernen, Wort für Wort.
+
+    Wörter mit Ziffern behalten ihre Bindestriche ("10-15 Uhr"), nur Mediopunkte fallen weg.
+    """
+    from normalizer import normalize_token  # braucht data_preparation/ im Pfad (siehe main)
+
+    words = []
+    for word in text.split(" "):
+        if any(ch.isdigit() for ch in word):
+            words.append(word.replace("·", ""))
+        else:
+            words.append(normalize_token(word))
+    return " ".join(words)
 
 
 def is_up_to_date(path: Path, model_name: str, orig: list[dict], simple: list[dict],
@@ -94,10 +118,13 @@ def to_matrix(flat: list[list[float]], rows: int, cols: int) -> list[list[list[f
 
 
 def process_document(nli, corpus: str, doc: str, orig_path: Path, simple_path: Path,
-                     reverse: bool, context: bool, batch_size: int, overwrite: bool) -> str:
+                     reverse: bool, context: bool, batch_size: int, overwrite: bool,
+                     variant: str = TEXT_RAW) -> str:
     orig_sents = load_sentences(orig_path)
     simple_sents = load_sentences(simple_path)
-    out = result_path(nli.key, corpus, doc)
+    if variant == TEXT_LS_NORMALIZED:
+        simple_sents = [s | {"text": normalize_simple_sentence(s["text"])} for s in simple_sents]
+    out = result_path(nli.key, corpus, doc, variant)
     if not overwrite and is_up_to_date(out, nli.MODEL_NAME, orig_sents, simple_sents, reverse,
                                        context):
         return "übersprungen (aktuell)"
@@ -127,6 +154,7 @@ def process_document(nli, corpus: str, doc: str, orig_path: Path, simple_path: P
         "schema_version": SCHEMA_VERSION,
         "model": nli.MODEL_NAME,
         "model_key": nli.key,
+        "text_variant": variant,
         "labels": list(LABELS),
         "native_labels": nli.native_labels,
         "corpus": corpus,
@@ -173,6 +201,9 @@ def main() -> None:
                         help="nur Original → Vereinfacht prüfen, nicht auch umgekehrt")
     parser.add_argument("--no-context", action="store_true",
                         help="Kontext-Variante (vorheriger vereinfachter Satz) nicht berechnen")
+    parser.add_argument("--normalize-simple", action="store_true",
+                        help="Leichte Sprache ohne Mediopunkte/Bindestriche prüfen "
+                             "(eigener Cache-Ordner <Korpus>__ls-normalized)")
     parser.add_argument("--overwrite", action="store_true")
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--device", default="auto", help="auto, cpu, mps oder cuda")
@@ -195,17 +226,21 @@ def main() -> None:
     if not paired:
         parser.error(f"keine Dokumentpaare für {args.corpus} gefunden")
 
+    variant = TEXT_LS_NORMALIZED if args.normalize_simple else TEXT_RAW
+    if args.normalize_simple:
+        sys.path.insert(0, str(PROJECT_ROOT / "data_preparation"))  # für normalizer.py
     device = pick_device(args.device)
     for key in model_keys:
         nli = NliModel(key, device)  # lädt das Modell (beim ersten Mal auch Download)
         print(f"Modell {nli.MODEL_NAME} ({key}) auf {device}, {len(paired)} Dokumente, "
-              f"Ausgabe nach {NLI_CACHE_DIR / key / args.corpus}")
+              f"Ausgabe nach {NLI_CACHE_DIR / key / variant_folder(args.corpus, variant)}")
         started = time.perf_counter()
         for doc, (orig_path, simple_path) in paired.items():
             t0 = time.perf_counter()
             status = process_document(nli, args.corpus, doc, orig_path, simple_path,
                                       reverse=not args.no_reverse, context=not args.no_context,
-                                      batch_size=args.batch_size, overwrite=args.overwrite)
+                                      batch_size=args.batch_size, overwrite=args.overwrite,
+                                      variant=variant)
             print(f"  {doc:28} {status:24} {time.perf_counter() - t0:5.1f} s")
         print(f"fertig in {time.perf_counter() - started:.1f} s")
         del nli

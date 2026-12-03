@@ -19,6 +19,9 @@ Begriffe
              allen ihren Paaren aus der Bewertung. Sie erklären meist einen Begriff mit
              Allgemeinwissen, das nicht aus dem Original folgt, und das Modell verbindet sie
              oft mit vielen Originalsätzen. Bewertet werden dann nur die übrigen Sätze.
+  Textvariante  optional (variant="ls-normalized"): Ergebnisse, bei denen die Leichte Sprache
+             ohne Mediopunkte/Bindestriche geprüft wurde (run_nli_alignment.py
+             --normalize-simple, Ordner <Korpus>__ls-normalized).
 
 Kommandozeile (im Projektordner):
     poetry run python simple-features-workbench/nli_eval.py --annotator JB
@@ -26,6 +29,7 @@ Kommandozeile (im Projektordner):
     poetry run python simple-features-workbench/nli_eval.py --annotator JB --without-explanations
     poetry run python simple-features-workbench/nli_eval.py --annotator JB --model xlmr-large-xnli
     poetry run python simple-features-workbench/nli_eval.py --annotator JB --compare-models
+    poetry run python simple-features-workbench/nli_eval.py --annotator JB --compare-models --ls-normalized
 """
 
 from __future__ import annotations
@@ -39,7 +43,8 @@ from typing import Any, Iterable
 
 import annotation_io
 from annotation_io import LINK_TYPES, read_annotation
-from nli_models import DEFAULT_MODEL, MODELS, model_label
+from nli_models import (DEFAULT_MODEL, MODELS, TEXT_LS_NORMALIZED, TEXT_RAW, model_label,
+                        variant_folder)
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 NLI_CACHE_DIR = PROJECT_ROOT / "data_preparation" / "cache" / "nli"
@@ -60,24 +65,27 @@ EXPLANATION = annotation_io.ELABORATION  # Linktyp, den without_explanations aus
 
 # --------------------------------------------------------------------------- Laden
 
-def nli_result_path(corpus: str, doc: str, model: str = DEFAULT_MODEL) -> Path:
-    return NLI_CACHE_DIR / model / corpus / f"{doc}.json"
+def nli_result_path(corpus: str, doc: str, model: str = DEFAULT_MODEL,
+                    variant: str = TEXT_RAW) -> Path:
+    return NLI_CACHE_DIR / model / variant_folder(corpus, variant) / f"{doc}.json"
 
 
-def available_models(corpus: str) -> list[str]:
+def available_models(corpus: str, variant: str = TEXT_RAW) -> list[str]:
     """Modelle mit mindestens einem gespeicherten Ergebnis für den Korpus.
 
     Bekannte Modelle in der Reihenfolge von nli_models.MODELS, danach unbekannte Ordner.
     """
     if not NLI_CACHE_DIR.is_dir():
         return []
+    folder = variant_folder(corpus, variant)
     found = {d.name for d in NLI_CACHE_DIR.iterdir()
-             if d.is_dir() and any((d / corpus).glob("*.json"))}
+             if d.is_dir() and any((d / folder).glob("*.json"))}
     return [k for k in MODELS if k in found] + sorted(found - MODELS.keys())
 
 
-def load_nli_result(corpus: str, doc: str, model: str = DEFAULT_MODEL) -> dict[str, Any] | None:
-    path = nli_result_path(corpus, doc, model)
+def load_nli_result(corpus: str, doc: str, model: str = DEFAULT_MODEL,
+                    variant: str = TEXT_RAW) -> dict[str, Any] | None:
+    path = nli_result_path(corpus, doc, model, variant)
     if not path.exists():
         return None
     try:
@@ -113,6 +121,7 @@ class LoadedCorpus:
     corpus: str
     model: str = DEFAULT_MODEL
     docs: list[LoadedDoc] = field(default_factory=list)
+    variant: str = TEXT_RAW
     skipped: dict[str, str] = field(default_factory=dict)  # doc -> Grund
 
 
@@ -120,8 +129,8 @@ NOT_DONE = "Annotation nicht fertig"
 
 
 def load_document(annotator: str, corpus: str, doc: str, only_done: bool = True,
-                  annotation_dir: Path | None = None,
-                  model: str = DEFAULT_MODEL) -> tuple[LoadedDoc | None, str | None]:
+                  annotation_dir: Path | None = None, model: str = DEFAULT_MODEL,
+                  variant: str = TEXT_RAW) -> tuple[LoadedDoc | None, str | None]:
     """(Dokument, None) oder (None, Grund), warum es nicht ausgewertet werden kann."""
     path = (annotation_dir or annotation_io.ANNOTATION_DIR) / annotator / corpus / f"{doc}.json"
     try:
@@ -132,9 +141,11 @@ def load_document(annotator: str, corpus: str, doc: str, only_done: bool = True,
         return None, "keine Annotation"
     if only_done and annotation.get("status") != "done":
         return None, NOT_DONE
-    nli = load_nli_result(corpus, doc, model)
+    nli = load_nli_result(corpus, doc, model, variant)
     if nli is None:
-        return None, f"kein NLI-Ergebnis für {model} (run_nli_alignment.py --model {model})"
+        flag = "" if variant == TEXT_RAW else " --normalize-simple"
+        return None, (f"kein NLI-Ergebnis für {model} "
+                      f"(run_nli_alignment.py --model {model}{flag})")
     reason = incompatibility(annotation, nli)
     if reason:
         return None, reason
@@ -142,17 +153,18 @@ def load_document(annotator: str, corpus: str, doc: str, only_done: bool = True,
 
 
 def load_corpus(annotator: str, corpus: str, only_done: bool = True,
-                annotation_dir: Path | None = None, model: str = DEFAULT_MODEL) -> LoadedCorpus:
+                annotation_dir: Path | None = None, model: str = DEFAULT_MODEL,
+                variant: str = TEXT_RAW) -> LoadedCorpus:
     """Alle Annotationen eines Annotators für einen Korpus samt NLI-Ergebnis laden.
 
     Dokumente ohne passendes NLI-Ergebnis (oder, mit only_done, nicht fertige) landen
     mit Begründung in .skipped.
     """
-    result = LoadedCorpus(annotator, corpus, model)
+    result = LoadedCorpus(annotator, corpus, model, variant=variant)
     folder = (annotation_dir or annotation_io.ANNOTATION_DIR) / annotator / corpus
     for path in sorted(folder.glob("*.json")) if folder.is_dir() else []:
         loaded, reason = load_document(annotator, corpus, path.stem, only_done, annotation_dir,
-                                       model)
+                                       model, variant)
         if loaded is None:
             result.skipped[path.stem] = reason or "unbekannt"
         else:
@@ -421,14 +433,15 @@ def compare_corpus(loaded: LoadedCorpus, threshold: float = DEFAULT_THRESHOLD,
 
 def load_common(annotator: str, corpus: str, models: Iterable[str] | None = None,
                 only_done: bool = True, annotation_dir: Path | None = None,
-                ) -> tuple[dict[str, LoadedCorpus], list[str]]:
+                variant: str = TEXT_RAW) -> tuple[dict[str, LoadedCorpus], list[str]]:
     """Korpus je Modell laden, beschränkt auf Dokumente, die alle Modelle haben."""
-    models = list(models) if models is not None else available_models(corpus)
-    loaded = {m: load_corpus(annotator, corpus, only_done, annotation_dir, m) for m in models}
+    models = list(models) if models is not None else available_models(corpus, variant)
+    loaded = {m: load_corpus(annotator, corpus, only_done, annotation_dir, m, variant)
+              for m in models}
     common = (set.intersection(*({d.doc for d in lc.docs} for lc in loaded.values()))
               if loaded else set())
     restricted = {m: LoadedCorpus(lc.annotator, lc.corpus, m,
-                                  [d for d in lc.docs if d.doc in common])
+                                  [d for d in lc.docs if d.doc in common], variant=variant)
                   for m, lc in loaded.items()}
     return restricted, sorted(common)
 
@@ -436,8 +449,8 @@ def load_common(annotator: str, corpus: str, models: Iterable[str] | None = None
 def compare_models(annotator: str, corpus: str, models: Iterable[str] | None = None,
                    threshold: float = DEFAULT_THRESHOLD, direction: str = DEFAULT_DIRECTION,
                    context: bool = False, without_explanations: bool = False,
-                   only_done: bool = True,
-                   annotation_dir: Path | None = None) -> tuple[list[dict[str, Any]], list[str]]:
+                   only_done: bool = True, annotation_dir: Path | None = None,
+                   variant: str = TEXT_RAW) -> tuple[list[dict[str, Any]], list[str]]:
     """Kennzahlen je Modell auf denselben Dokumenten.
 
     Ausgewertet werden nur Dokumente, die für alle Modelle ein passendes Ergebnis haben,
@@ -445,7 +458,7 @@ def compare_models(annotator: str, corpus: str, models: Iterable[str] | None = N
     Ein Modell, das die Einstellung nicht unterstützt (z. B. Kontext fehlt), bekommt eine
     Zeile mit "error".
     """
-    loaded, common = load_common(annotator, corpus, models, only_done, annotation_dir)
+    loaded, common = load_common(annotator, corpus, models, only_done, annotation_dir, variant)
     rows = []
     for m, lc in loaded.items():
         row: dict[str, Any] = {"model": m, "label": model_label(m), "docs": len(lc.docs)}
@@ -563,13 +576,13 @@ def analyze_errors(annotator: str, corpus: str, models: Iterable[str] | None = N
                    threshold: float = DEFAULT_THRESHOLD, per_model_best: bool = False,
                    direction: str = DEFAULT_DIRECTION, context: bool = False,
                    without_explanations: bool = False, only_done: bool = True,
-                   annotation_dir: Path | None = None) -> ErrorAnalysis:
+                   annotation_dir: Path | None = None, variant: str = TEXT_RAW) -> ErrorAnalysis:
     """Alle Satzpaare, bei denen mindestens ein Modell falsch liegt, mit allen Modellwerten.
 
     per_model_best: Jedes Modell bekommt seinen besten Schwellenwert (max. F1 auf genau
     diesen Dokumenten und Einstellungen) statt des einheitlichen threshold.
     """
-    loaded, common = load_common(annotator, corpus, models, only_done, annotation_dir)
+    loaded, common = load_common(annotator, corpus, models, only_done, annotation_dir, variant)
     comparisons: dict[str, CorpusComparison] = {}
     thresholds: dict[str, float] = {}
     failed: dict[str, str] = {}
@@ -750,19 +763,23 @@ def main() -> None:
     parser.add_argument("--include-unfinished", action="store_true",
                         help="auch Annotationen mit Status 'in Bearbeitung' auswerten")
     parser.add_argument("--errors", action="store_true", help="FN- und FP-Listen ausgeben")
+    parser.add_argument("--ls-normalized", action="store_true",
+                        help="Ergebnisse mit normalisierter Leichter Sprache (ohne Mediopunkte) "
+                             "auswerten (run_nli_alignment.py --normalize-simple)")
     args = parser.parse_args()
+    variant = TEXT_LS_NORMALIZED if args.ls_normalized else TEXT_RAW
 
     if args.compare_models:
         rows, common = compare_models(
             args.annotator, args.corpus, threshold=args.threshold, direction=args.direction,
             context=args.context, without_explanations=args.without_explanations,
-            only_done=not args.include_unfinished)
+            only_done=not args.include_unfinished, variant=variant)
         if not rows:
             parser.error(f"keine NLI-Ergebnisse für {args.corpus}")
         _print_model_comparison(rows, common)
         return
     loaded = load_corpus(args.annotator, args.corpus, only_done=not args.include_unfinished,
-                         model=args.model)
+                         model=args.model, variant=variant)
     if not loaded.docs:
         parser.error(f"keine auswertbaren Dokumente: {loaded.skipped or 'keine Annotationen'}")
     cmp = compare_corpus(loaded, args.threshold, args.direction, args.context,

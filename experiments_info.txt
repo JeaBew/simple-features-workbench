@@ -1,0 +1,103 @@
+EXPERIMENTE: NLI-ABGLEICH MIT DEN SATZ-ANNOTATIONEN (Kurzfassung)
+Stand: 03.12.2026 · Ausführlich: info.txt
+
+GRUNDLAGE
+  Daten:     Testkorpus "Weidenstedt", 30 ausgedachte Lokalnachrichten,
+             Original + Leichte Sprache (LS), annotiert von JB.
+             336 Verbindungen, davon 29 Erläuterungen.
+  Verfahren: Jeder Originalsatz wird gegen jeden LS-Satz geprüft.
+             Prämisse = Originalsatz, Hypothese = LS-Satz.
+             "Verbunden", wenn P(Entailment) >= Schwellenwert (Standard 0,5).
+  Maße:      Precision (P), Recall (R), F1, Average Precision (AP).
+
+--------------------------------------------------------------------------------
+E1  BASIS (mDeBERTa 2mil7, das Modell aus app.py; 20 Texte)
+  Frage:    Findet satzweise NLI die annotierten Verbindungen?
+  Ergebnis: P 0,76 · R 0,74 · F1 0,75.
+            Verbundene Paare haben im Mittel P(Ent.) 0,72, andere 0,05.
+  Fazit:    Funktioniert ordentlich. Probleme sind Erläuterungen
+            (Recall 0,38), fehlender Kontext, freie Umformulierungen und
+            Zusatzinformation im LS-Satz.
+
+E2  SCHWELLENWERT
+  Frage:    Hängt das Ergebnis am Schwellenwert?
+  Ergebnis: Zwischen 0,3 und 0,7 bleibt F1 bei 0,74 bis 0,75.
+            Bester F1 0,755 bei 0,39.
+  Fazit:    Am Schwellenwert lässt sich kaum etwas gewinnen.
+
+E3  RICHTUNG
+  Frage:    Original -> LS, LS -> Original oder beide?
+  Ergebnis: F1 0,75 / 0,07 / 0,75.
+  Fazit:    Nur Original -> LS ist sinnvoll. Ein kurzer LS-Satz enthält nie
+            den ganzen Originalsatz.
+
+E4  KONTEXT
+  Frage:    Hilft der vorherige LS-Satz bei Sätzen wie "Sie dauern bis zum
+            Herbst."?
+  Aufbau:   Prämisse = Vorsatz + Originalsatz. Der Kontext wird nicht
+            genutzt, wenn der Vorsatz allein die Hypothese schon abdeckt
+            (P >= 0,3).
+  Ergebnis: R 0,74 -> 0,83, aber P 0,76 -> 0,69. F1 bleibt bei 0,75.
+  Fazit:    Lohnt sich nur, wenn Recall wichtiger ist als Precision.
+
+E5  OHNE ERLÄUTERUNGEN
+  Frage:    Wird es besser, wenn Erläuterungssätze nicht bewertet werden?
+  Varianten: A nur die Erläuterungskanten weglassen, B die ganzen
+             Erläuterungssätze weglassen, C Erläuterung zählt als
+             "keine Verbindung".
+  Ergebnis: F1 0,75 -> A 0,76 · B 0,79 · C 0,75.
+  Fazit:    Variante B hilft etwas, vor allem über die Precision. Das Modell
+            hängt allgemeingültige Sätze ("Eine Impfung schützt vor einer
+            Krankheit.") an viele Originalsätze. Der Großteil der Fehler
+            liegt aber bei den Standard-Verbindungen.
+
+E6  MODELLVERGLEICH (6 Modelle; 30 Texte)
+  Ergebnis:                         F1    AP    F1 ohne Erläuterungen
+    mDeBERTa 2mil7                 0,74  0,79   0,78
+    mDeBERTa MNLI-XNLI             0,76  0,81   0,81
+    XLM-R large XNLI               0,75  0,86   0,80
+    bge-m3 zeroshot                0,82  0,88   0,87
+    GBERT large (kaixkhazaki)      0,82  0,87   0,86
+    GBERT large (Sahajtomar)       0,82  0,86   0,87
+  Fazit:    bge-m3 und GBERT sind klar besser (+0,08 F1). bge-m3 hat die
+            höchste Precision (0,90). XLM-R gibt fast nur 0 oder 1 aus und
+            ist erst bei Schwellenwert 0,98 gut (F1 0,82). Kontext hilft
+            keinem Modell.
+
+E7  FEHLERANALYSE (6 Modelle; 30 Texte, Schwellenwert 0,5)
+  Ergebnis: 388 Satzpaare mit mindestens einem Fehler. 37 Paare bewertet
+            kein Modell richtig: 31 übersehen (14 davon Erläuterungen),
+            6 fälschlich verbunden.
+  Typisch:  Erläuterungen, Schlussfolgerungen ("barrierefreier Eingang" ->
+            "Menschen im Rollstuhl kommen gut ins Haus"), fehlender Kontext,
+            Verbindungen wegen gleicher Wörter, einzelne fragliche
+            Annotationen (z. B. 04_fussball, 28_glasfaser).
+  Stand:    Die Fehler sind noch nicht in Kategorien eingeordnet.
+
+E8  ERWEITERUNG AUF 30 TEXTE
+  Frage:    Halten die Ergebnisse mit 10 neuen Texten?
+  Ergebnis: F1 je Modell alt (01-20) / neu (21-30) unterscheidet sich um
+            0,00 bis 0,04. Die Reihenfolge der Modelle bleibt gleich.
+  Fazit:    Die Ergebnisse sind stabil.
+
+E9  LEICHTE SPRACHE OHNE MEDIOPUNKTE
+  Frage:    Werden die Werte besser, wenn "Fahr·rad" als "Fahrrad" ins
+            Modell geht? Das betrifft 121 von 335 LS-Sätzen.
+  Ergebnis: F1 ändert sich um höchstens 0,02 (nur GBERT kaixkhazaki
+            0,82 -> 0,84). Die Precision steigt leicht, der Recall fällt
+            leicht.
+  Fazit:    Mediopunkte stören kaum. Die Tokenizer zerlegen "Fahr·rad"
+            ohnehin in "Fahr" + "·" + "rad".
+
+--------------------------------------------------------------------------------
+GESAMTFAZIT
+  - Satzweise NLI erreicht F1 0,82 (bge-m3/GBERT), ohne Erläuterungen 0,87.
+  - Original -> LS, Schwellenwert 0,5, kein Kontext, keine Normalisierung.
+  - Was übrig bleibt, sind Fälle, die Wissen oder Schlussfolgern über den
+    Einzelsatz hinaus brauchen: Erläuterungen, Umformulierungen und
+    Kontext.
+
+EINSCHRÄNKUNGEN
+  Kleiner, ausgedachter Korpus. LS-Fassungen von einem Sprachmodell.
+  Nur eine annotierende Person. Der beste Schwellenwert ist an diese Texte
+  angepasst.

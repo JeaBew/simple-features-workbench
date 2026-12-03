@@ -48,6 +48,23 @@ MODELS: dict[str, ModelInfo] = {m.key: m for m in (
 )}
 DEFAULT_MODEL = "mdeberta-2mil7"
 
+# Textvarianten: Mit welchem Text wurde das Modell gefüttert? Die Satzgrenzen (Spans) sind
+# in allen Varianten gleich, nur der Satztext für das Modell unterscheidet sich.
+TEXT_RAW = "raw"
+TEXT_LS_NORMALIZED = "ls-normalized"
+TEXT_VARIANTS: dict[str, str] = {
+    TEXT_RAW: "Text wie in der CAS",
+    TEXT_LS_NORMALIZED: "Leichte Sprache ohne Mediopunkte und Bindestriche "
+                        "(Fahr·rad -> Fahrrad), Original unverändert",
+}
+
+
+def variant_folder(corpus: str, variant: str = TEXT_RAW) -> str:
+    """Ordnername unter cache/nli/<Modell>/ für Korpus und Textvariante."""
+    if variant not in TEXT_VARIANTS:
+        raise ValueError(f"unbekannte Textvariante {variant!r}")
+    return corpus if variant == TEXT_RAW else f"{corpus}__{variant}"
+
 
 def model_label(key: str) -> str:
     info = MODELS.get(key)

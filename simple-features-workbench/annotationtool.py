@@ -1367,9 +1367,9 @@ def render_nli_errors(cmp_fn: list[nli_eval.ScoredPair], cmp_fp: list[nli_eval.S
 
 def render_nli_document(sel: "Selection", viz_annotator: str, threshold: float,
                         direction: str, context: bool, without_explanations: bool,
-                        model: str) -> None:
+                        model: str, variant: str = nli_models.TEXT_RAW) -> None:
     loaded, reason = nli_eval.load_document(viz_annotator, sel.corpus, sel.doc, only_done=False,
-                                            model=model)
+                                            model=model, variant=variant)
     if loaded is None:
         st.info(f"Kein Abgleich für dieses Dokument möglich: {reason}.")
         return
@@ -1426,9 +1426,10 @@ def set_nli_threshold(value: float) -> None:
 
 def render_nli_corpus(sel: "Selection", viz_annotator: str, threshold: float,
                       direction: str, context: bool, without_explanations: bool,
-                      model: str) -> None:
+                      model: str, variant: str = nli_models.TEXT_RAW) -> None:
     only_done = st.checkbox("Nur fertige Dokumente", value=True, key="nli_only_done")
-    loaded = nli_eval.load_corpus(viz_annotator, sel.corpus, only_done=only_done, model=model)
+    loaded = nli_eval.load_corpus(viz_annotator, sel.corpus, only_done=only_done, model=model,
+                                  variant=variant)
     if loaded.skipped:
         with st.expander(f"{len(loaded.skipped)} Dokument(e) nicht ausgewertet"):
             st.dataframe(pd.DataFrame(
@@ -1505,12 +1506,14 @@ def render_nli_corpus(sel: "Selection", viz_annotator: str, threshold: float,
 
 def render_nli_model_comparison(sel: "Selection", viz_annotator: str, threshold: float,
                                 direction: str, context: bool,
-                                without_explanations: bool) -> None:
+                                without_explanations: bool,
+                                variant: str = nli_models.TEXT_RAW) -> None:
     import altair as alt
 
     rows, common = nli_eval.compare_models(viz_annotator, sel.corpus, threshold=threshold,
                                            direction=direction, context=context,
-                                           without_explanations=without_explanations)
+                                           without_explanations=without_explanations,
+                                           variant=variant)
     if len(rows) < 2:
         st.info("Für einen Vergleich braucht es Ergebnisse von mindestens zwei Modellen: "
                 "`poetry run python data_preparation/features/run_nli_alignment.py "
@@ -1919,7 +1922,8 @@ def _render_err_all_pairs(analysis: nli_eval.ErrorAnalysis, ctx: dict[str, Any],
 
 def render_nli_error_analysis(sel: "Selection", viz_annotator: str, threshold: float,
                               direction: str, context: bool,
-                              without_explanations: bool) -> None:
+                              without_explanations: bool,
+                              variant: str = nli_models.TEXT_RAW) -> None:
     c1, c2 = st.columns([3, 2])
     view = c1.segmented_control("Ansicht", ERR_VIEWS, default=ERR_VIEWS[0],
                                 key="nli_err_view") or ERR_VIEWS[0]
@@ -1931,7 +1935,8 @@ def render_nli_error_analysis(sel: "Selection", viz_annotator: str, threshold: f
                          "die fast nur 0 oder 1 ausgeben, aber an diese Texte angepasst).")
     analysis = nli_eval.analyze_errors(
         viz_annotator, sel.corpus, threshold=threshold, per_model_best=mode == "jeweils bester",
-        direction=direction, context=context, without_explanations=without_explanations)
+        direction=direction, context=context, without_explanations=without_explanations,
+        variant=variant)
     for m, reason in analysis.failed.items():
         st.warning(f"{nli_models.model_label(m)}: {reason}")
     if not analysis.models:
@@ -1947,7 +1952,8 @@ def render_nli_error_analysis(sel: "Selection", viz_annotator: str, threshold: f
     can_edit = sel.annotator == viz_annotator
     ctx = {"entries": entries, "entries_all": entries_all, "can_edit": can_edit,
            "annotator": viz_annotator, "corpus": sel.corpus,
-           "settings": f"{mode}|{threshold}|{direction}|{context}|{without_explanations}"}
+           "settings": (f"{mode}|{threshold}|{direction}|{context}|{without_explanations}|"
+                        f"{variant}")}
     if view != ERR_VIEWS[0] and not can_edit:
         st.caption(f"Einordnen kann nur `{viz_annotator}` selbst (angemeldet ist "
                    f"`{sel.annotator}`).")
@@ -1999,6 +2005,15 @@ def render_nli_evaluation(sel: "Selection", viz_annotator: str) -> None:
              "werden mit allen ihren Satzpaaren nicht bewertet. Erläuterungen erklären meist "
              "einen Begriff mit Allgemeinwissen, das nicht aus dem Original folgt.",
     )
+    has_normalized = bool(nli_eval.available_models(sel.corpus, nli_models.TEXT_LS_NORMALIZED))
+    ls_normalized = c2.toggle(
+        "LS normalisiert", value=False, key="nli_ls_normalized", disabled=not has_normalized,
+        help="Ergebnisse, bei denen das Modell die Leichte Sprache ohne Mediopunkte und "
+             "Bindestriche bekommen hat (Fahr·rad → Fahrrad). Der Originaltext bleibt gleich."
+             + ("" if has_normalized else " Noch nicht berechnet: run_nli_alignment.py "
+                "--model all --normalize-simple"),
+    ) and has_normalized
+    variant = nli_models.TEXT_LS_NORMALIZED if ls_normalized else nli_models.TEXT_RAW
     threshold = c3.slider("Schwellenwert", 0.0, 1.0, step=0.01, key="nli_threshold")
 
     doc_section, corpus_section, models_section, errors_section = st.tabs(
@@ -2006,16 +2021,16 @@ def render_nli_evaluation(sel: "Selection", viz_annotator: str) -> None:
          "Fehleranalyse"])
     with doc_section:
         render_nli_document(sel, viz_annotator, threshold, direction, context,
-                            without_explanations, model)
+                            without_explanations, model, variant)
     with corpus_section:
         render_nli_corpus(sel, viz_annotator, threshold, direction, context,
-                          without_explanations, model)
+                          without_explanations, model, variant)
     with models_section:
         render_nli_model_comparison(sel, viz_annotator, threshold, direction, context,
-                                    without_explanations)
+                                    without_explanations, variant)
     with errors_section:
         render_nli_error_analysis(sel, viz_annotator, threshold, direction, context,
-                                  without_explanations)
+                                  without_explanations, variant)
 
 
 def render_evaluation(sel: "Selection") -> None:
@@ -2079,7 +2094,9 @@ def render_annotation_mode(sel: Selection) -> None:
     data = st.session_state[f"{prefix}|data"]
 
     status_slot = st.container()
-    annotate_tab, graph_tab = st.tabs(["Annotieren (Liste)", "Annotieren (grafisch)"])
+    # Grafisch ist der erste (sichtbare) Reiter. Die Liste wird trotzdem zuerst ausgeführt,
+    # weil sie die Änderungen speichert und die Statusleiste füllt.
+    graph_tab, annotate_tab = st.tabs(["Annotieren (grafisch)", "Annotieren (Liste)"])
     with annotate_tab:
         render_annotation_tab(prefix, path, data, status_slot)
     with graph_tab:

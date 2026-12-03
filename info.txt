@@ -3,9 +3,12 @@
   Was wir gemacht haben, wie es funktioniert und was dabei herauskam
 ================================================================================
 
-Stand: 01.12.2026
-Alle Zahlen beziehen sich auf den Testkorpus (20 Texte) und die Annotationen
-von JB.
+Stand: 03.12.2026
+Kurzfassungen: experiments_info.txt (Experimente), tool_info.txt (Funktionen
+des Annotationstools).
+Die Zahlen in den Abschnitten 7 bis 11 beziehen sich auf die ersten 20 Texte
+des Testkorpus und die Annotationen von JB. Am 03.12.2026 kamen die Texte 21
+bis 30 dazu. Die Neuberechnung mit allen 30 Texten steht in Abschnitt 12.
 
 
 INHALT
@@ -21,8 +24,10 @@ INHALT
   9. Experiment: Nur Standard-Verbindungen
  10. Modellvergleich: sechs NLI-Modelle
  11. Fehleranalyse: welche Paare werden falsch bewertet?
- 12. Fazit und Einschränkungen
- 13. Befehle und Dateien zum Nachschlagen
+ 12. Neuberechnung mit allen 30 Texten
+ 13. Experiment: Leichte Sprache ohne Mediopunkte
+ 14. Fazit und Einschränkungen
+ 15. Befehle und Dateien zum Nachschlagen
 
 
 --------------------------------------------------------------------------------
@@ -46,7 +51,7 @@ Dafür haben wir:
 2. DER TESTKORPUS
 --------------------------------------------------------------------------------
 
-  - 20 ausgedachte Lokalnachrichten aus der erfundenen Stadt "Weidenstedt"
+  - 30 ausgedachte Lokalnachrichten aus der erfundenen Stadt "Weidenstedt"
     (Stadtbibliothek, Buslinie, Hitze, Kita-Plätze, Stadtfest, ...).
   - Jeder Text hat 8 bis 9 Sätze im Original und 10 bis 12 Sätze in
     Leichter Sprache.
@@ -58,6 +63,25 @@ Dafür haben wir:
 
   Rohtexte:   data_preparation/data/testkorpus/orig/  und  .../easy/
   Aufbereiten: poetry run python data_preparation/preparation/build_testkorpus.py
+
+2.1 Erweiterung um 10 Texte (03.12.2026)
+  Neu: 21_schwimmkurse, 22_parkgebuehren, 23_jugendzentrum, 24_feuerwehr,
+  25_volkshochschule, 26_spielplatz, 27_wohnungen, 28_glasfaser,
+  29_weihnachtsmarkt, 30_hausarzt.
+  - Gleicher Aufbau wie die ersten 20: 8 bis 9 Sätze im Original, 10 bis 12
+    in Leichter Sprache, mit geteilten Sätzen, Erklärsätzen ("Morsch heißt:
+    Das Holz ist alt und kann brechen."), weggelassenen Sätzen (Kosten,
+    Zahlen, Meinungen) und geänderter Reihenfolge.
+  - CAS-Dateien neu erzeugt. Die Satzgrenzen der Texte 01 bis 20 sind dabei
+    unverändert geblieben (geprüft), die vorhandenen Annotationen passen
+    also weiter.
+  - NLI-Werte für alle 6 Modelle berechnet.
+  - Die neuen Texte sind von JB annotiert (336 Verbindungen in allen 30
+    Texten, davon 29 Erläuterungen: 16 in den alten, 13 in den neuen).
+  - Die Abschnitte 7 bis 11 zeigen weiter die Zahlen der ersten 20 Texte.
+    Die Ergebnisse mit allen 30 Texten stehen in Abschnitt 12. Das Tool
+    rechnet immer mit allen fertig annotierten Texten, zeigt also jetzt die
+    Zahlen aus Abschnitt 12.
 
 
 --------------------------------------------------------------------------------
@@ -727,13 +751,167 @@ SCHRITT 4: Kontext-Variante (siehe Abschnitt 8)
 
 
 --------------------------------------------------------------------------------
-12. FAZIT UND EINSCHRÄNKUNGEN
+12. NEUBERECHNUNG MIT ALLEN 30 TEXTEN
+--------------------------------------------------------------------------------
+
+12.1 Was wurde gerechnet?
+  Alles noch einmal, jetzt mit allen 30 annotierten Texten: alle 6 Modelle,
+  Original -> LS, Schwellenwert 0,5, jeweils normal, mit Kontext und ohne
+  Erläuterungen. Zum Vergleich auch getrennt für die alten Texte (01-20)
+  und die neuen Texte (21-30). Die Zahlen für 01-20 sind genau dieselben
+  wie in den Abschnitten 7 bis 11 (Kontrolle, dass sich nichts verschoben
+  hat).
+
+12.2 Ergebnis: alle 30 Texte (Schwellenwert 0,5)
+                                 P     R     F1    AP    bester F1 (bei)
+  mDeBERTa 2mil7               0,77  0,71  0,74  0,79   0,74 (0,55)
+  mDeBERTa MNLI-XNLI           0,69  0,84  0,76  0,81   0,79 (0,98)
+  XLM-R large XNLI             0,69  0,83  0,75  0,86   0,82 (0,98)
+  bge-m3 zeroshot              0,90  0,76  0,82  0,88   0,83 (0,46)
+  GBERT large (kaixkhazaki)    0,86  0,79  0,82  0,87   0,83 (0,60)
+  GBERT large (Sahajtomar)     0,87  0,77  0,82  0,86   0,82 (0,64)
+
+  F1 bei 0,5 im Vergleich:
+                                alle 30   alt 01-20   neu 21-30
+  mDeBERTa 2mil7                 0,74       0,75        0,72
+  mDeBERTa MNLI-XNLI             0,76       0,76        0,76
+  XLM-R large XNLI               0,75       0,75        0,76
+  bge-m3 zeroshot                0,82       0,83        0,81
+  GBERT large (kaixkhazaki)      0,82       0,83        0,80
+  GBERT large (Sahajtomar)       0,82       0,83        0,79
+
+  -> Die neuen Texte verhalten sich fast genauso wie die alten. Die
+     Reihenfolge der Modelle bleibt gleich: bge-m3 und die beiden GBERT
+     liegen vorn (F1 0,82), die drei anderen bei 0,74 bis 0,76.
+  -> Auf den neuen Texten ist der Recall etwas niedriger (z. B. bge-m3 0,72
+     statt 0,78). Dort gibt es mehr Erläuterungen (13 in 10 Texten statt
+     16 in 20 Texten).
+  -> bge-m3 hat die höchste Precision (0,90): Wenn es "verbunden" sagt,
+     stimmt das fast immer.
+
+12.3 Ohne Erläuterungen (alle 30 Texte, Schwellenwert 0,5)
+                                 P     R     F1    AP
+  mDeBERTa 2mil7               0,81  0,75  0,78  0,84
+  mDeBERTa MNLI-XNLI           0,75  0,87  0,81  0,87
+  XLM-R large XNLI             0,74  0,88  0,80  0,90
+  bge-m3 zeroshot              0,95  0,81  0,87  0,92
+  GBERT large (kaixkhazaki)    0,87  0,84  0,86  0,91
+  GBERT large (Sahajtomar)     0,89  0,84  0,87  0,91
+  -> Wie bei 20 Texten: ohne Erläuterungen etwa +0,04 bis +0,05 F1. Die
+     besten Modelle erreichen 0,87.
+  -> Auf den neuen Texten allein bringt das Weglassen mehr (bge-m3
+     0,81 -> 0,88, MNLI-XNLI 0,76 -> 0,84), weil dort mehr Erläuterungen
+     vorkommen.
+
+12.4 Mit Kontext (alle 30 Texte, Schwellenwert 0,5)
+  F1: 2mil7 0,74, MNLI-XNLI 0,75, XLM-R 0,75, bge-m3 0,81, GBERT 0,82 /
+  0,82. Der Recall steigt (z. B. 2mil7 0,71 -> 0,80), die Precision fällt
+  ungefähr genauso stark. Unterm Strich hilft Kontext weiterhin nicht
+  (wie Abschnitt 8).
+
+12.5 Fehleranalyse (alle 30 Texte, alle 6 Modelle)
+                               Paare mit     bei ALLEN Modellen falsch
+                               >= 1 Fehler   gesamt  übersehen  fälschlich
+  einheitlich 0,5                 388          37       31          6
+  jeweils bester Schwellenwert    289          42       38          4
+  ohne Erläuterungen, 0,5         296          21       17          4
+
+  - Von den 31 Paaren, die alle Modelle übersehen (bei 0,5), sind 14
+    Erläuterungen. Das ist knapp die Hälfte aller 29 Erläuterungen, wie
+    schon bei 20 Texten.
+  - Aus den neuen Texten werden 14 Paare von allen Modellen falsch
+    bewertet, zum Beispiel:
+      * Erläuterungen: "Das ist gefährlich.", "Sie bekommen kein Geld
+        dafür.", "Morsch heißt: Das Holz ist alt und kann brechen."
+      * Schlussfolgerungen: "barrierefreier Eingang" -> "Jetzt kommen auch
+        Menschen im Roll·stuhl gut ins Haus.", "Sozialwohnungen" -> "Die
+        Wohnungen sind für Menschen mit wenig Geld."
+      * Überraschend: "Bezahlen kann man künftig auch mit dem Handy." ->
+        "Sie können das Parken jetzt auch mit dem Handy bezahlen." wird
+        übersehen (das "Parken" steht nicht im Originalsatz).
+      * Falsch verbunden wegen gleicher Wörter: "Kurse in einfacher
+        Sprache" -> "Sie können zum Beispiel eine Sprache lernen."
+  - Kandidat für "Annotation fraglich" (28_glasfaser): Alle Modelle
+    verbinden O0 ("Bis Ende des kommenden Jahres sollen alle Haushalte ...
+    einen Glasfaseranschluss bekommen können.") mit S0 ("In Weidenstedt
+    soll es überall schnelles Internet geben."). Annotiert ist S0 aber nur
+    mit O2 ("Glasfaser ermöglicht deutlich schnelleres Internet ..."), und
+    diese Verbindung übersehen alle Modelle.
+
+12.6 Fazit der Neuberechnung
+  Mit 50 % mehr Texten bleiben alle Aussagen gleich. Die Unterschiede
+  zwischen alten und neuen Texten liegen bei 0,01 bis 0,04 F1, also im
+  Bereich des Zufalls. Die Ergebnisse sind damit stabiler als vorher.
+
+
+--------------------------------------------------------------------------------
+13. EXPERIMENT: LEICHTE SPRACHE OHNE MEDIOPUNKTE
+--------------------------------------------------------------------------------
+
+13.1 Frage
+  Bisher bekommen die Modelle die Sätze genau so, wie sie in der CAS
+  stehen, also mit Mediopunkten ("Fahr·rad", "Bau·stelle"). Die Modelle
+  sind aber mit normalem Text trainiert. Werden die Werte besser, wenn
+  man die Mediopunkte vorher entfernt?
+
+13.2 Was wird gemacht?
+  - Nur die Leichte Sprache wird normalisiert, wie in
+    data_preparation/normalizer.py: Mediopunkte und Bindestriche zwischen
+    Buchstaben fallen weg, der zweite Teil wird klein geschrieben
+    ("Bau·stelle" -> "Baustelle", "Rat·haus" -> "Rathaus").
+  - Wörter mit Ziffern behalten ihre Bindestriche ("10-15 Uhr"), dort
+    fällt nur ein Mediopunkt weg.
+  - Der Originaltext bleibt unverändert. Dort gibt es nur Bindestriche wie
+    in "Sonn- und Feiertagen", die nicht wegsollen.
+  - Satzgrenzen und Satznummern bleiben gleich. Die Annotationen und die
+    eingeordneten Fehler passen also auch zur normalisierten Variante.
+  - Im Testkorpus betrifft das 121 von 335 LS-Sätzen.
+  - Gespeichert wird getrennt unter
+    data_preparation/cache/nli/<Modell>/<Korpus>__ls-normalized/.
+
+13.3 Im Tool
+  Auswertung -> NLI-Abgleich -> Schalter "LS normalisiert" (neben
+  "Kontext" und "Ohne Erläuterungen"). Er gilt für alle vier Unter-Tabs.
+  Im Dokument-Tab und in der Fehleranalyse steht dann der normalisierte
+  LS-Text. Der Schalter ist grau, solange nichts berechnet ist.
+
+13.4 Ergebnis (alle 30 Texte, Original -> LS, Schwellenwert 0,5)
+                               F1 roh -> normalisiert    P            R
+  mDeBERTa 2mil7                  0,74 -> 0,74       0,77->0,79   0,71->0,70
+  mDeBERTa MNLI-XNLI              0,76 -> 0,76       0,69->0,70   0,84->0,83
+  XLM-R large XNLI                0,75 -> 0,75       0,69->0,69   0,83->0,83
+  bge-m3 zeroshot                 0,82 -> 0,82       0,90->0,90   0,76->0,74
+  GBERT large (kaixkhazaki)       0,82 -> 0,84       0,86->0,91   0,79->0,77
+  GBERT large (Sahajtomar)        0,82 -> 0,82       0,87->0,88   0,77->0,76
+
+  - Die Average Precision ändert sich bei keinem Modell um mehr als 0,01.
+  - Ohne Erläuterungen und mit Kontext sieht es genauso aus: Unterschiede
+    von höchstens 0,02 F1 in beide Richtungen.
+  - Bei den geänderten Sätzen sinkt P(Entailment) im Mittel leicht
+    (um 0,01 bis 0,03), bei verbundenen wie bei nicht verbundenen Paaren.
+    Deshalb steigt die Precision ein wenig und der Recall fällt ein wenig.
+  - Fehleranalyse bei 0,5: 364 statt 388 Paare mit mindestens einem
+    Fehler, aber 40 statt 37 Paare, die alle Modelle falsch bewerten.
+
+13.5 Fazit
+  Die Mediopunkte stören die Modelle kaum. Die Normalisierung verbessert
+  die Werte nicht nennenswert. Nur GBERT (kaixkhazaki) gewinnt 0,02 F1,
+  das liegt im Bereich des Zufalls. Die Tokenizer zerlegen "Fahr·rad"
+  ohnehin in Wortteile ("Fahr", "·", "rad"), das Modell erkennt die
+  Teile also trotzdem.
+
+
+--------------------------------------------------------------------------------
+14. FAZIT UND EINSCHRÄNKUNGEN
 --------------------------------------------------------------------------------
 
 Fazit:
   - Satzweise NLI findet die Verbindungen mit F1 etwa 0,75 (bisheriges
     Modell). Mit einem besseren Modell (bge-m3 oder GBERT) sind es etwa
-    0,83, ohne Erläuterungen etwa 0,87 (Abschnitt 10).
+    0,82 bis 0,83, ohne Erläuterungen etwa 0,87 (Abschnitte 10 und 12).
+    Das gilt für 20 und für 30 Texte gleichermaßen.
+  - Mediopunkte in der Leichten Sprache stören kaum. Sie vorher zu
+    entfernen bringt keine nennenswerte Verbesserung (Abschnitt 13).
   - Die beste Richtung ist Original -> LS.
   - Der Schwellenwert ist zwischen 0,3 und 0,7 kaum entscheidend.
   - Die Hauptprobleme sind Erläuterungen und freie Umformulierungen.
@@ -742,7 +920,7 @@ Fazit:
     Fehler liegen bei den Standard-Verbindungen (Abschnitt 9).
 
 Einschränkungen:
-  - Der Testkorpus ist klein (20 Texte) und ausgedacht. Die LS-Fassungen
+  - Der Testkorpus ist klein (30 Texte) und ausgedacht. Die LS-Fassungen
     sind von einem Sprachmodell geschrieben, nicht von Fachleuten für
     Leichte Sprache.
   - Es gibt nur eine Annotatorin oder einen Annotator. Wie sehr sich
@@ -761,7 +939,7 @@ Mögliche nächste Schritte:
 
 
 --------------------------------------------------------------------------------
-13. BEFEHLE UND DATEIEN ZUM NACHSCHLAGEN
+15. BEFEHLE UND DATEIEN ZUM NACHSCHLAGEN
 --------------------------------------------------------------------------------
 
 Alle Befehle im Projektordner ausführen.
@@ -779,6 +957,8 @@ NLI-Werte berechnen:
     --model gbert-german-zeroshot   anderes Modell (Schlüssel, Abschnitt 10)
     --model all          alle Modelle nacheinander
     --list-models        bekannte Modelle anzeigen
+    --normalize-simple   Leichte Sprache ohne Mediopunkte prüfen
+                         (Abschnitt 13, eigener Cache-Ordner)
   Bereits aktuelle Ergebnisse werden automatisch übersprungen.
 
 Abgleich auf der Kommandozeile:
@@ -791,6 +971,7 @@ Abgleich auf der Kommandozeile:
     --without-explanations  Erläuterungssätze nicht bewerten (Abschnitt 9)
     --errors             Fehlerlisten mit Satztexten ausgeben
     --include-unfinished auch nicht fertige Annotationen
+    --ls-normalized      Ergebnisse mit normalisierter LS (Abschnitt 13)
 
 Annotationstool (mit Tab "NLI-Abgleich" unter "Auswertung"):
   poetry run streamlit run simple-features-workbench/annotationtool.py
@@ -809,5 +990,7 @@ Dateien:
   annotations/_error_categories/<Annotator>/<Korpus>.json
                                              eingeordnete Fehler
   data_preparation/cache/nli/<Modell>/<Korpus>/  gespeicherte NLI-Ergebnisse
+  data_preparation/cache/nli/<Modell>/<Korpus>__ls-normalized/
+                                             dasselbe mit normalisierter LS
   annotations/<Annotator>/<Korpus>/          Annotationen
   tests/test_nli_eval.py                     Tests für den Abgleich
